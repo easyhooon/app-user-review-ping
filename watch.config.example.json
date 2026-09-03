@@ -1,0 +1,9 @@
+{
+  "pollIntervalSeconds": 900,
+  "stateFile": ".data/state.json",
+  "apps": [
+    {
+      "packageName": "com.example.app"
+    }
+  ]
+}
