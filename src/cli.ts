@@ -10,7 +10,8 @@ import { nextPollDelaySeconds } from "./polling-delay.js";
 import { pollOnce } from "./poller.js";
 
 const command = process.argv[2] ?? "once";
-const configPath = process.env.PLAY_USER_REVIEW_PING_CONFIG ??
+const configPath = process.env.APP_USER_REVIEW_PING_CONFIG ??
+  process.env.PLAY_USER_REVIEW_PING_CONFIG ??
   "watch.config.json";
 
 if (command === "demo") {

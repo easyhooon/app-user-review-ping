@@ -106,7 +106,7 @@ export function formatMessage(event: NotificationEvent): string {
   const stars = "★".repeat(review.starRating) +
     "☆".repeat(5 - review.starRating);
   const lines = [
-    `[Google Play User Review Ping] ${titles[event.kind]}`,
+    `[App User Review Ping] ${titles[event.kind]}`,
     review.packageName,
     `${stars} (${review.starRating}/5) · ${review.authorName}`,
   ];

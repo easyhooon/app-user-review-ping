@@ -22,7 +22,7 @@ const review: ReviewObservation = {
 
 test("리뷰 내용을 읽기 좋은 메시지로 만든다", () => {
   const message = formatMessage({ kind: "new", previous: null, review });
-  assert.match(message, /Google Play User Review Ping/);
+  assert.match(message, /App User Review Ping/);
   assert.match(message, /★★★★☆ \(4\/5\)/);
   assert.match(message, /제목\n본문/);
   assert.match(message, /앱 1.2.0 \(42\)/);

@@ -1,6 +1,8 @@
-# Google Play User Review Ping
+# App User Review Ping
 
-Google Play 프로덕션 앱에 새 사용자 리뷰가 등록되거나 기존 리뷰가 수정되면 Slack, Discord 또는 Teams로 알려주는 작은 알리미입니다.
+모바일 앱 스토어에 새 사용자 리뷰가 등록되거나 기존 리뷰가 수정되면 Slack, Discord 또는 Teams로 알려주는 작은 알리미입니다.
+
+현재 Google Play provider를 지원합니다. App Store Connect provider는 [Issue #1](https://github.com/easyhooon/app-user-review-ping/issues/1)에서 준비 중입니다.
 
 Google Play 앱 **릴리스 심사 상태**를 감시하는 [Google Play Release Review Ping](https://github.com/easyhooon/google-play-release-review-ping)과 달리, 이 저장소는 스토어 사용자가 남긴 **별점과 리뷰 내용**을 감시합니다.
 
@@ -123,8 +125,10 @@ pnpm watch
 다른 설정 파일은 환경 변수로 지정할 수 있습니다.
 
 ```bash
-PLAY_USER_REVIEW_PING_CONFIG=/path/to/team.config.json pnpm watch
+APP_USER_REVIEW_PING_CONFIG=/path/to/team.config.json pnpm watch
 ```
+
+기존 `PLAY_USER_REVIEW_PING_CONFIG`도 하위 호환을 위해 계속 지원합니다.
 
 워커는 결과를 `apps=1 reviews=3 notifications=1` 형식으로 출력합니다. 웹훅 전송이 실패하면 해당 실행의 상태를 저장하지 않아 다음 폴링에서 다시 시도합니다. 여러 채널 중 일부만 성공한 경우 성공한 채널에도 재시도 알림이 중복 도착할 수 있습니다.
 

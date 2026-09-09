@@ -1,8 +1,8 @@
 {
-  "name": "google-play-user-review-ping",
+  "name": "app-user-review-ping",
   "version": "0.1.0",
   "private": true,
-  "description": "Google Play 사용자 리뷰를 감지해 팀 채널로 알리는 폴러",
+  "description": "모바일 앱 스토어 사용자 리뷰를 감지해 팀 채널로 알리는 폴러",
   "type": "module",
   "packageManager": "pnpm@10.13.1",
   "engines": {
