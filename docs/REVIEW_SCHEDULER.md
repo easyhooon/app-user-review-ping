@@ -33,6 +33,8 @@ Cloudflare 문서(2026-11 확인)와 이 구조에 해당하는 값입니다.
 
 ## 로그
 
+스케줄러 하나가 멈추면 네 앱 알림이 모두 멈춥니다. 실패를 따로 알리는 경로는 없고 tail과 대시보드 로그에만 남습니다. 리뷰 알림이 한동안 없으면 스케줄러 로그를 먼저 봅니다.
+
 ```bash
 npx wrangler tail review-ping-scheduler
 ```
@@ -53,5 +55,6 @@ npx wrangler tail review-ping-scheduler
 
 ## 되돌리기
 
-- 스케줄러에 문제가 있으면 iOS Worker 설정의 `triggers.crons`를 `["*/15 * * * *"]`로 되돌려 배포하고, 스케줄러 `TARGETS`에서 iOS 항목을 빼거나 스케줄러 Cron을 끕니다. Cron 슬롯이 남아 있는지 먼저 확인합니다.
+- iOS 쪽만 되돌릴 때: iOS Worker 설정의 `triggers.crons`를 `["*/15 * * * *"]`로 되돌려 배포하고, 스케줄러 `TARGETS`에서 iOS 항목만 빼서 다시 배포합니다. Cron 슬롯이 남아 있는지 먼저 확인합니다.
+- 스케줄러 Cron을 끄면 Play Worker는 자체 Cron이 없어 조회가 완전히 멈춥니다. 끌 때는 같은 단계에서 [PLAY_REVIEW_WORKER.md](PLAY_REVIEW_WORKER.md)의 "로컬로 되돌리기"도 합니다. 7일 넘게 멈추면 그동안의 Play 리뷰는 알림이 영영 가지 않습니다.
 - Play만 로컬로 되돌리는 방법은 [PLAY_REVIEW_WORKER.md](PLAY_REVIEW_WORKER.md)의 "로컬로 되돌리기"를 봅니다.

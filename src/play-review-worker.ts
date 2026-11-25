@@ -392,8 +392,8 @@ class DiscordRejected extends Error {
 export default {
   async fetch(request: Request, env: PlayReviewWorkerEnv): Promise<Response> {
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-    const packageName = decodeURIComponent(new URL(request.url).pathname.slice(1));
     try {
+      const packageName = decodeURIComponent(new URL(request.url).pathname.slice(1));
       await pollPlayReviews(env, fetch, packageName);
       return new Response("ok");
     } catch (error) {

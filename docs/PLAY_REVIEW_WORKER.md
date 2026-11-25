@@ -82,8 +82,12 @@ grep '^BANDALART_REVIEW_WEBHOOK_URL=' /Users/medi/Documents/Codex/BandalartAlert
 
 전체 순서(iOS Cron 정리 포함)는 [REVIEW_SCHEDULER.md](REVIEW_SCHEDULER.md)의 "이전 순서"를 따릅니다. Play 쪽 단계는 이렇습니다.
 
-1. 로컬 launchd 중지: `launchctl bootout gui/$(id -u)/com.easyhooon.yeobee.play-user-review-ping`, `launchctl bootout gui/$(id -u)/com.easyhooon.bandalart.app-user-review-ping`. plist를 `~/Library/LaunchAgents/disabled/`로 옮깁니다.
-2. 두 로그(`.data/yeobee-play.out.log`, `BandalartAlerts/reviews.out.log`)의 마지막 줄이 `apps=1 reviews=... notifications=...` 완료 줄인지 확인합니다. 로컬 폴러는 실행이 끝날 때만 상태를 저장합니다.
+1. 로컬 launchd 중지는 실행 사이에 합니다. 로컬 폴러는 실행이 성공해야 상태 파일을 저장하므로, 실행 도중 멈추면 이미 보낸 알림이 스냅샷에 없어 Worker가 다시 보냅니다.
+   - out.log(`.data/yeobee-play.out.log`, `BandalartAlerts/reviews.out.log`)에 새 완료 줄(`apps=1 reviews=... notifications=...`)이 찍힌 직후에 멈춥니다. 다음 실행은 900초 뒤입니다.
+   - `launchctl bootout gui/$(id -u)/com.easyhooon.yeobee.play-user-review-ping`, `launchctl bootout gui/$(id -u)/com.easyhooon.bandalart.app-user-review-ping`. plist를 `~/Library/LaunchAgents/disabled/`로 옮깁니다.
+2. 멈춘 뒤 앱마다 확인합니다. 하나라도 어긋나면 seed하지 말고 원인을 봅니다.
+   - out.log 마지막 완료 줄 시각이 err.log(`.data/yeobee-play.err.log`, `BandalartAlerts/reviews.err.log`)의 마지막 `poll failed` 시각보다 늦습니다. 실패는 err.log에만 남아, 실패한 실행이 보낸 알림은 상태 파일에 없습니다.
+   - 상태 파일(`.data/state.json`, `BandalartAlerts/state/reviews.json`) 수정 시각이 마지막 완료 줄 시각과 같거나 늦습니다.
 3. 중지 후 상태 스냅샷으로 seed SQL 생성(상대 `stateFile`은 설정 파일 위치 기준으로 읽습니다):
    - `pnpm play:seed /Users/medi/app-user-review-ping/watch.config.json <scratch>/seed-yeobee-play.sql`
    - `pnpm play:seed /Users/medi/Documents/Codex/BandalartAlerts/reviews.json <scratch>/seed-bandalart-play.sql`
@@ -93,7 +97,7 @@ grep '^BANDALART_REVIEW_WEBHOOK_URL=' /Users/medi/Documents/Codex/BandalartAlert
    - `npx wrangler d1 execute app-user-review-ping --remote -c wrangler.play-reviews.jsonc --file <scratch>/seed-bandalart-play.sql`
    - 확인: `SELECT package_name FROM play_review_apps`가 두 줄인지 봅니다.
 6. `wrangler deploy -c wrangler.play-reviews.jsonc`, 비밀값 4개 `wrangler secret put`. 비밀값이 다 들어가기 전에 호출되면 그 앱만 `비밀값(...)이 빠졌습니다`로 실패할 뿐 알림이나 D1 쓰기는 없습니다.
-7. 스케줄러가 처음 호출했을 때 `wrangler tail play-user-review-ping`에서 두 앱 모두 `baseline=false notifications=0`인지 확인합니다.
+7. 스케줄러가 처음 호출했을 때 `wrangler tail play-user-review-ping`에서 두 앱 모두 `baseline=false`인지 확인합니다. `notifications`는 로컬을 멈춘 뒤 들어온 리뷰 수와 같아야 합니다(보통 0).
 
 ## 로컬로 되돌리기
 
@@ -107,7 +111,7 @@ Worker 장애가 길어지면 로컬 폴러를 되살립니다. 두 경로를 �
    ```
 
    ```bash
-   python3 -c 'import json,sys,urllib.parse as u;rows=json.load(open("/tmp/play_reviews.json"))[0]["results"];p,pkg=sys.argv[1:3];s=json.load(open(p));R=s["reviews"];[R.__setitem__(k,{**R.get(k,{"text":"","observedAt":r["revision"]}),"lastModifiedAt":r["revision"],"starRating":r["star_rating"]}) for r in rows if r["package_name"]==pkg for k in [u.quote(pkg,safe="")+"|"+u.quote(r["review_id"],safe="")]];json.dump(s,open(p,"w"),indent=2)' /Users/medi/app-user-review-ping/.data/state.json com.yeobee
+   python3 -c 'import json,sys,urllib.parse as u;rows=json.load(open("/tmp/play_reviews.json"))[0]["results"];p,pkg=sys.argv[1:3];s=json.load(open(p));R=s["reviews"];[R.__setitem__(k,{**R.get(k,{"text":"","observedAt":r["revision"]}),"lastModifiedAt":r["revision"],"starRating":r["star_rating"]}) for r in rows if r["package_name"]==pkg for k in [u.quote(pkg,safe="!\x27()*")+"|"+u.quote(r["review_id"],safe="!\x27()*")]];json.dump(s,open(p,"w"),indent=2)' /Users/medi/app-user-review-ping/.data/state.json com.yeobee
    ```
 
    반다라트는 `/Users/medi/Documents/Codex/BandalartAlerts/state/reviews.json com.nexters.bandalart`로 같은 명령을 씁니다. D1의 지문과 별점으로 덮어써, Worker가 이미 보낸 수정 알림도 다시 나가지 않습니다.
