@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { loadConfig } from "./config.js";
 import { playSeedSql } from "./play-review-seed.js";
 
@@ -9,7 +10,9 @@ if (!configPath || !outputPath) throw new Error("사용법: play-review-seed-cli
 const config = await loadConfig(configPath);
 const [app] = config.apps;
 if (config.apps.length !== 1 || !app || app.appStoreId) throw new Error("Play 앱 하나만 있는 설정이어야 합니다.");
-const state = JSON.parse(await readFile(config.stateFile, "utf8"));
+// 로컬 폴러는 저장소 루트(설정 파일 위치)에서 돌므로 상대 경로는 설정 파일 기준으로 푼다.
+const statePath = resolve(dirname(resolve(configPath)), config.stateFile);
+const state = JSON.parse(await readFile(statePath, "utf8"));
 const { sql, reviews } = playSeedSql(state, app.packageName);
 await writeFile(outputPath, sql, { mode: 0o600 });
 console.log(`${app.packageName} reviews=${reviews} -> ${outputPath}`);

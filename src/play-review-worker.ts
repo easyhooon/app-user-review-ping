@@ -33,8 +33,10 @@ export interface PlayReviewWorkerEnv {
 
 interface PlayApp {
   packageName: string;
-  serviceAccountJson: string;
-  discordWebhookUrl: string;
+  /** 비밀값이 없으면 undefined. 앱별 처리 안에서 검사해 다른 앱을 막지 않는다. */
+  serviceAccountJson: string | undefined;
+  discordWebhookUrl: string | undefined;
+  secretPrefix: string;
 }
 
 export interface AppPollResult {
@@ -98,13 +100,16 @@ export function parsePlayApps(env: PlayReviewWorkerEnv, onlyPackage?: string): P
     if (typeof item.secretPrefix !== "string" || !SECRET_PREFIX.test(item.secretPrefix)) {
       throw new Error(`PLAY_APPS[${index}].secretPrefix가 올바르지 않습니다.`);
     }
-    const serviceAccountJson = env[`${item.secretPrefix}_GOOGLE_SERVICE_ACCOUNT_JSON`];
-    const discordWebhookUrl = env[`${item.secretPrefix}_DISCORD_WEBHOOK_URL`];
-    if (typeof serviceAccountJson !== "string" || !serviceAccountJson ||
-        typeof discordWebhookUrl !== "string" || !discordWebhookUrl) {
-      throw new Error(`${item.packageName} 비밀값(${item.secretPrefix}_*)이 빠졌습니다.`);
-    }
-    return { packageName: item.packageName, serviceAccountJson, discordWebhookUrl };
+    const secret = (name: string) => {
+      const value = env[`${item.secretPrefix}_${name}`];
+      return typeof value === "string" && value ? value : undefined;
+    };
+    return {
+      packageName: item.packageName,
+      secretPrefix: item.secretPrefix,
+      serviceAccountJson: secret("GOOGLE_SERVICE_ACCOUNT_JSON"),
+      discordWebhookUrl: secret("DISCORD_WEBHOOK_URL"),
+    };
   });
   if (new Set(apps.map((app) => app.packageName)).size !== apps.length) {
     throw new Error("PLAY_APPS의 packageName이 중복됩니다.");
@@ -154,6 +159,9 @@ async function pollApp(
 ): Promise<AppPollResult> {
   const packageName = app.packageName;
   // 웹훅 주소·서비스 계정 오류는 SENDING 기록 전에 걸러야 한다. 기록 뒤에 실패하면 게시되지 않은 알림이 SENDING으로 묻힌다.
+  if (!app.serviceAccountJson || !app.discordWebhookUrl) {
+    throw new Error(`${packageName} 비밀값(${app.secretPrefix}_*)이 빠졌습니다.`);
+  }
   const discordUrl = discordEndpoint(app.discordWebhookUrl);
   const account = parseServiceAccount(app.serviceAccountJson);
   const result: AppPollResult = {
@@ -207,7 +215,8 @@ async function pollApp(
     if (stuck.length > 0) console.warn(`${packageName} 전송 확인 안 된 리뷰(SENDING): ${stuck.join(", ")}`);
 
     // 오래된 리뷰부터 보낸다. 같은 내용 지문이면 SENDING이어도 다시 보내지 않는다.
-    const pending = reviews
+    // 페이지를 넘기는 사이 새 리뷰가 들어오면 같은 리뷰가 두 쪽에 걸쳐 올 수 있다. 그대로 두면 두 번 보낸다.
+    const pending = latestPerReview(reviews)
       .filter((review) => previousById.get(review.reviewId)?.revision !== revisionOf(review))
       .sort((a, b) => a.lastModifiedAt.localeCompare(b.lastModifiedAt) || a.reviewId.localeCompare(b.reviewId));
 
@@ -263,6 +272,16 @@ async function pollApp(
       console.error(`${packageName} lease 해제 실패`, error instanceof Error ? error.message : "unknown");
     }
   }
+}
+
+/** reviewId마다 가장 최근에 수정된 것 하나만 남긴다. */
+function latestPerReview(reviews: ReviewObservation[]): ReviewObservation[] {
+  const byId = new Map<string, ReviewObservation>();
+  for (const review of reviews) {
+    const seen = byId.get(review.reviewId);
+    if (!seen || review.lastModifiedAt > seen.lastModifiedAt) byId.set(review.reviewId, review);
+  }
+  return [...byId.values()];
 }
 
 /** 로컬 poller.ts와 같은 지문. Play 리뷰에는 revision이 없어 lastModifiedAt을 쓴다. */

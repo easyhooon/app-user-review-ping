@@ -150,7 +150,7 @@ test("첫 실행은 두 앱 모두 기준점만 저장하고, 이후 새 리뷰�
   assert.ok(rows(f.db).every((row) => row.sending === 0));
 });
 
-test("로컬 폴러가 저장한 상태 파일로 seed하면 이어받은 첫 실행은 알림을 보내지 않는다", async () => {
+test("로컬 저장 형식(GooglePlayClient 파싱 + FileStateStore)으로 seed하면 이어받은 첫 실행은 알림을 보내지 않는다", async () => {
   const f = await fixture();
   f.state.reviews[YEOBEE] = [review("gp:AOqp'TO-1", { rating: 2 }), review("uuid-2", { nanos: undefined })];
   // 실제 로컬 경로(GooglePlayClient + FileStateStore)로 상태 파일을 만든다.
@@ -194,7 +194,7 @@ test("수정된 리뷰는 수정 알림과 별점 변경을 보낸다", async ()
   assert.match(f.state.sent[0]!.content, /별점 변경: 2 → 4/);
 });
 
-test("Discord 4xx면 이전 상태로 되돌려 다음 실행에서 같은 종류로 다시 보낸다", async () => {
+test("수정 리뷰가 Discord 403으로 거절되면 이전 지문·별점으로 되돌리고 앱을 멈춘 뒤, 다음 실행에서 수정 알림으로 다시 보낸다", async () => {
   const f = await fixture();
   f.state.reviews[YEOBEE] = [review("a", { rating: 2 })];
   await poll(f);
@@ -313,11 +313,66 @@ test("2000자를 넘는 리뷰는 본문을 줄여 Discord 한도 안에 보낸�
   assert.match(f.state.sent[0]!.content, /… \(이하 생략\)\n작성\/수정: /);
 });
 
-test("설정이 빠지면 조회하지 않고 실패한다", async () => {
+test("PLAY_APPS가 비면 조회하지 않고 실패한다", async () => {
   const f = await fixture();
   await assert.rejects(poll({ ...f, env: { ...f.env, PLAY_APPS: "[]" } }), /앱이 하나 이상/);
-  await assert.rejects(poll({ ...f, env: { ...f.env, BANDALART_DISCORD_WEBHOOK_URL: "" } }), /BANDALART_\*/);
   assert.equal(f.counter.requests, 0);
+});
+
+test("한 앱의 비밀값이 빠져도 다른 앱은 처리한다", async () => {
+  const f = await fixture();
+  await poll(f);
+  f.state.reviews[YEOBEE] = [review("n")];
+  await assert.rejects(poll({ ...f, env: { ...f.env, BANDALART_DISCORD_WEBHOOK_URL: "" } }), /BANDALART_\*/);
+  assert.deepEqual(f.state.sent.map((item) => item.channel), ["yeobee"]);
+});
+
+test("새 리뷰가 4xx로 거절되면 행을 지워 다음 실행에서 새 리뷰로 보낸다", async () => {
+  const f = await fixture();
+  await poll(f);
+  f.state.reviews[YEOBEE] = [review("n")];
+  f.state.discordStatus = 403;
+  await assert.rejects(poll(f), /Discord HTTP 403/);
+  assert.deepEqual(rows(f.db), []);
+  f.state.discordStatus = 200;
+  assert.equal((await poll(f))[0]!.notifications, 1);
+  assert.match(f.state.sent[0]!.content, /새 사용자 리뷰/);
+});
+
+test("페이지 경계가 밀려 같은 리뷰가 두 쪽에 와도 한 번만 보낸다", async () => {
+  const f = await fixture();
+  await poll(f);
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.hostname === "androidpublisher.googleapis.com" && url.pathname.includes(YEOBEE)) {
+      f.counter.requests++;
+      if (!url.searchParams.get("token")) {
+        return Response.json({ ...playPage([review("p1"), review("dup")]), tokenPagination: { nextPageToken: "2" } });
+      }
+      return Response.json(playPage([review("dup")]));
+    }
+    return f.fetcher(input, init);
+  }) as typeof fetch;
+  assert.equal((await poll(f, fetcher))[0]!.notifications, 2);
+  assert.deepEqual(f.state.sent.map((item) => item.content.match(/본문 (\w+)/)![1]).sort(), ["dup", "p1"]);
+  assert.equal((await poll(f, fetcher))[0]!.notifications, 0);
+});
+
+test("Discord 타임아웃·네트워크 오류는 SENDING을 남기고 다시 보내지 않는다", async () => {
+  const f = await fixture();
+  await poll(f);
+  f.state.reviews[YEOBEE] = [review("n")];
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    if (new URL(String(input)).hostname === "discord.com") {
+      f.counter.requests++;
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    }
+    return f.fetcher(input, init);
+  }) as typeof fetch;
+  await assert.rejects(poll(f, fetcher), /timeout/);
+  assert.deepEqual(rows(f.db), [{ package_name: YEOBEE, review_id: "n", star_rating: 5, sending: 1 }]);
+  assert.equal((await poll(f))[0]!.notifications, 0);
+  assert.equal(f.state.discordCalls, 0);
 });
 
 test("웹훅 주소가 잘못된 앱은 SENDING을 기록하기 전에 실패한다", async () => {
