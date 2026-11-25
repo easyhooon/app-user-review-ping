@@ -1,0 +1,23 @@
+// 여비 iOS 고객 리뷰 알림. 15분마다 App Store Connect 고객 리뷰를 조회해 새 리뷰·수정 리뷰를 Discord에 알린다.
+// 비밀값: APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_PRIVATE_KEY, DISCORD_WEBHOOK_URL
+{
+  "name": "yeobee-ios-review-ping",
+  "main": "src/ios-review-worker.ts",
+  "compatibility_date": "2026-10-13",
+  // Cron 전용 Worker라 공개 URL을 열지 않는다.
+  "workers_dev": false,
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "vars": {
+    "APP_NAME": "여비 iOS",
+    "APP_STORE_ID": "6475346701",
+    "APP_STORE_CONNECT_KEY_TYPE": "individual"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "app-user-review-ping",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

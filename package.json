@@ -15,8 +15,9 @@
     "ios:once": "node --env-file-if-exists=.env.ios --import tsx src/ios-cli.ts once",
     "ios:watch": "node --env-file-if-exists=.env.ios --import tsx src/ios-cli.ts watch",
     "watch": "node --env-file-if-exists=.env --import tsx src/cli.ts watch",
-    "test": "node --import tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "node --experimental-sqlite --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "ios:seed": "node --import tsx src/ios-review-seed-cli.ts"
   },
   "dependencies": {
     "google-auth-library": "^10.3.0"
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@types/node": "^24.3.0",
     "tsx": "^4.20.5",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "wrangler": "4.149.0"
   }
 }
