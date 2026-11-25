@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "app-user-review-ping",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "49a02b7b-4d2a-430e-ba98-28081a6f30cc",
       "migrations_dir": "migrations"
     }
   ]
