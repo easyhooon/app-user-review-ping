@@ -57,6 +57,8 @@ export async function pollReviewWorker(
       !env.DISCORD_WEBHOOK_URL || !validWorkerKeyConfig(env)) {
     throw new Error("iOS 리뷰 Worker 설정이 빠졌습니다.");
   }
+  // 웹훅 주소 오류는 SENDING 기록 전에 걸러야 한다. 기록 뒤에 실패하면 게시되지 않은 알림이 SENDING으로 묻힌다.
+  const discordUrl = discordEndpoint(env.DISCORD_WEBHOOK_URL);
   const appId = env.APP_STORE_ID;
   const token = await appleWorkerToken(env);
   const client = new AppStoreClient(async (url) => {
@@ -115,14 +117,37 @@ export async function pollReviewWorker(
       console.warn(`${env.APP_NAME} 알림 ${result.deferred}건은 실행당 상한(${MAX_SENDS_PER_RUN}) 때문에 다음 실행으로 미룹니다.`);
     }
 
-    for (const review of pending.slice(0, MAX_SENDS_PER_RUN)) {
+    const batch = pending.slice(0, MAX_SENDS_PER_RUN);
+    const rejected: DiscordRejected[] = [];
+    for (const [index, review] of batch.entries()) {
       // 실행이 길어져 lease가 만료되면 다른 실행이 같은 리뷰를 보낼 수 있다. 보내기 전마다 연장하고, 뺏겼으면 멈춘다.
       const renewed = await env.DB.prepare(
         "UPDATE review_apps SET lease_until = ? WHERE app_id = ? AND lease_token = ?",
       ).bind(Date.now() + LEASE_MS, appId, leaseToken).run();
       if (renewed.meta.changes === 0) break;
-      await sendOnce(env, appId, review, previousById.get(review.reviewId) ?? null, fetcher);
-      result.notifications++;
+      try {
+        await sendOnce(env, appId, review, previousById.get(review.reviewId) ?? null, discordUrl, fetcher);
+        result.notifications++;
+      } catch (error) {
+        if (!(error instanceof DiscordRejected)) throw error;
+        // 429는 웹훅 전체 속도 제한이다. 나머지는 다음 실행에 넘긴다(중복은 생기지 않는다).
+        if (error.status === 429) {
+          result.deferred += batch.length - index;
+          console.warn(`${env.APP_NAME} Discord 429: 알림 ${batch.length - index}건을 다음 실행으로 미룹니다.`);
+          break;
+        }
+        // 400·413은 이 메시지만의 문제일 수 있어, 그 리뷰만 되돌리고 다음 리뷰로 넘어간다.
+        // 그래야 한 리뷰가 뒤 리뷰 알림을 영구히 막지 않는다. 401·403·404 등은 웹훅 전체 문제라 멈춘다.
+        if (error.status === 400 || error.status === 413) {
+          console.error(`${env.APP_NAME} 리뷰 ${review.reviewId} Discord 거절: HTTP ${error.status}`);
+          rejected.push(error);
+          continue;
+        }
+        throw error;
+      }
+    }
+    if (rejected.length > 0) {
+      throw new Error(`Discord가 리뷰 알림 ${rejected.length}건을 거절했습니다 (알림 ${result.notifications}건 전송)`);
     }
     return result;
   } finally {
@@ -138,7 +163,8 @@ export async function pollReviewWorker(
 }
 
 async function sendOnce(
-  env: ReviewWorkerEnv, appId: string, review: ReviewObservation, previous: StoredRow | null, fetcher: typeof fetch,
+  env: ReviewWorkerEnv, appId: string, review: ReviewObservation, previous: StoredRow | null,
+  discordUrl: URL, fetcher: typeof fetch,
 ): Promise<void> {
   // 보내기 전에 새 지문과 sending = 1로 기록한다. 전송 뒤 기록 전에 실행이 끊겨도 다음 실행이 다시 보내지 않는다.
   // 대가로, 전송 도중 끊기면 그 알림은 빠지고 sending = 1로 남는다(중복보다 누락을 택한다).
@@ -153,7 +179,7 @@ async function sendOnce(
     review,
   }, { maxLength: DISCORD_MAX_LENGTH });
   try {
-    await sendDiscord(env.DISCORD_WEBHOOK_URL, content, fetcher);
+    await sendDiscord(discordUrl, content, fetcher);
   } catch (error) {
     // Discord가 4xx로 거절한 것이 확실할 때만 이전 상태로 되돌려 다음 실행에서 다시 보낸다.
     // 수정 리뷰는 행을 지우면 재시도 때 "새 리뷰"가 되고 이전 별점도 잃으므로, 이전 지문과 별점으로 복원한다.
@@ -176,11 +202,20 @@ async function sendOnce(
     .bind(appId, review.reviewId).run();
 }
 
-async function sendDiscord(webhookUrl: string, content: string, fetcher: typeof fetch): Promise<void> {
-  const url = new URL(webhookUrl);
+function discordEndpoint(webhookUrl: string): URL {
+  let url: URL;
+  try {
+    url = new URL(webhookUrl);
+  } catch {
+    throw new Error("Invalid Discord endpoint");
+  }
   if (url.protocol !== "https:" || url.hostname !== "discord.com" ||
       !url.pathname.startsWith("/api/webhooks/")) throw new Error("Invalid Discord endpoint");
   url.searchParams.set("wait", "true");
+  return url;
+}
+
+async function sendDiscord(url: URL, content: string, fetcher: typeof fetch): Promise<void> {
   const response = await fetcher(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -193,7 +228,7 @@ async function sendDiscord(webhookUrl: string, content: string, fetcher: typeof 
 
 /** Discord가 요청을 받고 4xx로 거절했다. 메시지는 게시되지 않았다. */
 class DiscordRejected extends Error {
-  constructor(status: number) {
+  constructor(readonly status: number) {
     super(`Discord HTTP ${status}`);
   }
 }

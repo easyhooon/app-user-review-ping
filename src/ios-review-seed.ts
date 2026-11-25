@@ -31,9 +31,12 @@ export function seedSql(state: LocalState, packageName: string, appStoreId: stri
     }
     values.push(`('${appStoreId}', '${reviewId}', '${review.revision}', ${review.starRating})`);
   }
-  const statements = [`INSERT INTO review_apps (app_id) VALUES ('${appStoreId}');`];
+  // 기준점 표시(review_apps)를 마지막에 넣는다. 파일 일부만 적용되면 Worker가 기준점 실행으로 빠져 알림 없이 끝난다.
+  // 반대 순서면 "기준점은 있고 리뷰 행은 없음"이 되어 기존 리뷰가 전부 새 리뷰로 다시 나간다.
+  const statements: string[] = [];
   if (values.length > 0) {
     statements.push(`INSERT INTO reviews (app_id, review_id, revision, star_rating) VALUES\n${values.join(",\n")};`);
   }
+  statements.push(`INSERT INTO review_apps (app_id) VALUES ('${appStoreId}');`);
   return { sql: `${statements.join("\n")}\n`, reviews: values.length };
 }

@@ -149,8 +149,9 @@ test("Discord가 4xx로 거절하면 이전 상태로 되돌려 다음 실행에
   f.state.reviews = [review("a", { rating: 2 })];
   await pollReviewWorker(f.env, f.fetcher);
   f.state.reviews = [review("a", { rating: 4, body: "수정" }), review("bb")];
-  f.state.discordStatus = 429;
-  await assert.rejects(pollReviewWorker(f.env, f.fetcher), /Discord HTTP 429/);
+  // 403처럼 웹훅 전체가 거절되면 실행을 멈춘다.
+  f.state.discordStatus = 403;
+  await assert.rejects(pollReviewWorker(f.env, f.fetcher), /Discord HTTP 403/);
   // 오래된 리뷰부터 보내므로 "a"(수정)가 먼저 실패한다. 이전 별점과 지문이 그대로 남아야 한다.
   assert.deepEqual(rows(f.db), [{ review_id: "a", star_rating: 2, sending: 0 }]);
 
@@ -239,4 +240,54 @@ test("2000자를 넘는 리뷰는 본문을 줄여 Discord 한도 안에 보낸�
 test("설정이 빠지면 조회하지 않고 실패한다", async () => {
   const f = await fixture();
   await assert.rejects(pollReviewWorker({ ...f.env, APP_STORE_ID: "" }, f.fetcher), /설정이 빠졌습니다/);
+});
+
+test("웹훅 주소가 잘못되면 SENDING을 기록하기 전에 실패한다", async () => {
+  const f = await fixture();
+  await pollReviewWorker(f.env, f.fetcher);
+  f.state.reviews = [review("n")];
+  await assert.rejects(pollReviewWorker({ ...f.env, DISCORD_WEBHOOK_URL: "https://canary.discord.com/api/webhooks/1/x" }, f.fetcher),
+    /Invalid Discord endpoint/);
+  assert.deepEqual(rows(f.db), []);
+});
+
+test("429는 나머지를 다음 실행으로 미루고, 400은 그 리뷰만 되돌린 뒤 다음 리뷰를 보낸다", async () => {
+  const f = await fixture();
+  await pollReviewWorker(f.env, f.fetcher);
+  f.state.reviews = [review("x1", { created: "2026-11-01T00:00:00Z" }), review("x2", { created: "2026-11-02T00:00:00Z" })];
+  f.state.discordStatus = 429;
+  const original = console.warn;
+  console.warn = () => {};
+  try {
+    assert.deepEqual(await pollReviewWorker(f.env, f.fetcher),
+      { reviews: 2, notifications: 0, deferred: 2, baseline: false, skipped: false });
+  } finally {
+    console.warn = original;
+  }
+  assert.deepEqual(rows(f.db), []);
+
+  // 첫 리뷰만 400을 받는 상황
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    if (new URL(String(input)).hostname === "discord.com" && String(init?.body).includes("본문 x1")) {
+      return new Response("{}", { status: 400 });
+    }
+    return f.fetcher(input, init);
+  }) as typeof fetch;
+  f.state.discordStatus = 200;
+  const error = console.error;
+  console.error = () => {};
+  try {
+    await assert.rejects(pollReviewWorker(f.env, fetcher), /1건을 거절했습니다 \(알림 1건 전송\)/);
+  } finally {
+    console.error = error;
+  }
+  assert.deepEqual(rows(f.db), [{ review_id: "x2", star_rating: 5, sending: 0 }]);
+});
+
+test("seed SQL은 기준점 표시를 리뷰 행 뒤에 넣는다", () => {
+  const { sql } = seedSql({
+    version: 1, initializedPackages: { "여비 iOS": true },
+    reviews: { [`${encodeURIComponent("여비 iOS")}|abc`]: { starRating: 5, revision: "a".repeat(64) } },
+  }, "여비 iOS", "1");
+  assert.ok(sql.indexOf("INSERT INTO reviews") < sql.indexOf("INSERT INTO review_apps"));
 });

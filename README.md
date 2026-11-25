@@ -154,6 +154,8 @@ pnpm check
 
 ## 반다라트 iOS 준비
 
+> 2026-11-25부터 반다라트·여비 iOS 리뷰 알림은 Cloudflare Worker가 담당합니다. 운영과 로컬로 되돌리는 방법은 [docs/IOS_REVIEW_WORKER.md](docs/IOS_REVIEW_WORKER.md)를 보세요. 아래 로컬 실행은 대체 경로입니다.
+
 `ios.watch.config.example.json`은 App Store ID `6743101965`의 **예시**입니다. 별도의 `ios.watch.config.json`으로 복사하고, `discordWebhookEnv`에는 iOS용 Discord 환경 변수 **이름**을 적으세요. 실제 웹훅 URL은 설정 JSON에 넣지 않습니다. iOS 상태는 `.data/ios-state.json`으로 Android 상태와 분리됩니다. 여비 iOS는 현재 설정에 포함되지 않습니다.
 
 `.env.ios`에는 `APP_STORE_CONNECT_KEY_TYPE=team`, 팀 `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_PATH`(`.p8`의 절대 경로)를 적습니다. 키 내용은 채팅, 저장소, 로그에 넣지 마세요. 이 팀 키는 관리자 역할이어서 리뷰 조회에 필요한 것보다 권한이 넓습니다. 사용을 줄이려면 나중에 리뷰 조회용 최소 권한 키를 별도로 검토하세요. 현재 개인 키는 기존 자동화 사용 여부를 확인하기 전까지 무효화하지 마세요. 개인 키를 사용할 경우 `APP_STORE_CONNECT_KEY_TYPE=individual`로 설정하고 Issuer ID는 생략합니다. 두 키 종류의 JWT 형식은 다릅니다.
