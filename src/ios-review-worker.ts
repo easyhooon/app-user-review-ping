@@ -249,4 +249,16 @@ export default {
   async scheduled(_controller: unknown, env: ReviewWorkerEnv, ctx: WaitUntil) {
     ctx.waitUntil(runCron(env));
   },
+  // 무료 플랜 Cron Trigger가 계정당 5개라, 스케줄러 Worker(src/review-scheduler.ts)가 Service Binding으로 호출한다.
+  // 공개 주소(workers.dev, 경로)는 열지 않아 바인딩으로만 닿는다. 호출마다 따로 실행돼 CPU 한도도 따로 받는다.
+  // waitUntil을 쓰지 않고 끝까지 기다려, 스케줄러가 성공·실패를 받게 한다.
+  async fetch(request: Request, env: ReviewWorkerEnv): Promise<Response> {
+    if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+    try {
+      await runCron(env);
+      return new Response("ok");
+    } catch (error) {
+      return new Response(error instanceof Error ? error.message : "unknown", { status: 500 });
+    }
+  },
 };

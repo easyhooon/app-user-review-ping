@@ -4,7 +4,8 @@ import { listPlayReviews, type ReviewListResponse } from "./google-play-reviews.
 import { formatMessage } from "./review-message.js";
 
 // 로컬 `watch`(src/cli.ts + src/poller.ts, launchd)를 Cron Trigger와 D1로 옮긴 것이다.
-// 무료 플랜은 계정당 Cron Trigger가 5개뿐이라, Worker 하나가 Cron 하나로 여러 앱(PLAY_APPS)을 차례로 처리한다.
+// 무료 플랜은 계정당 Cron Trigger가 5개뿐이라 이 Worker에는 Cron이 없다. 스케줄러 Worker가 Service Binding으로
+// 앱마다 한 번씩 호출한다. pollPlayReviews는 앱을 지정하지 않으면 PLAY_APPS 전체를 차례로 처리한다(테스트용).
 // 상태 파일 대신 D1의 play_review_apps(기준점 저장 여부, 앱별 lease)와 play_reviews(리뷰별 내용 지문)를 쓴다.
 // Google Play에는 리뷰 웹훅이 없어 Cron으로만 조회한다.
 
@@ -78,7 +79,7 @@ class RequestBudget {
   }
 }
 
-export function parsePlayApps(env: PlayReviewWorkerEnv): PlayApp[] {
+export function parsePlayApps(env: PlayReviewWorkerEnv, onlyPackage?: string): PlayApp[] {
   let raw: unknown;
   try {
     raw = JSON.parse(env.PLAY_APPS ?? "");
@@ -86,7 +87,10 @@ export function parsePlayApps(env: PlayReviewWorkerEnv): PlayApp[] {
     throw new Error("PLAY_APPS가 JSON이 아닙니다.");
   }
   if (!Array.isArray(raw) || raw.length === 0) throw new Error("PLAY_APPS에 앱이 하나 이상 필요합니다.");
-  const apps = raw.map((value, index) => {
+  const entries = onlyPackage === undefined ? raw
+    : raw.filter((value) => (value as { packageName?: unknown } | null)?.packageName === onlyPackage);
+  if (entries.length === 0) throw new Error(`PLAY_APPS에 ${onlyPackage}이 없습니다.`);
+  const apps = entries.map((value, index) => {
     const item = (value ?? {}) as Record<string, unknown>;
     if (typeof item.packageName !== "string" || !PACKAGE_NAME.test(item.packageName)) {
       throw new Error(`PLAY_APPS[${index}].packageName이 올바르지 않습니다.`);
@@ -113,10 +117,11 @@ export function parsePlayApps(env: PlayReviewWorkerEnv): PlayApp[] {
  * 던질 때도 성공한 앱의 결과는 로그로 남는다.
  */
 export async function pollPlayReviews(
-  env: PlayReviewWorkerEnv, fetcher: typeof fetch = fetch,
+  env: PlayReviewWorkerEnv, fetcher: typeof fetch = fetch, onlyPackage?: string,
 ): Promise<AppPollResult[]> {
   if (!env.DB) throw new Error("Play 리뷰 Worker 설정이 빠졌습니다(DB).");
-  const apps = parsePlayApps(env);
+  // onlyPackage를 주면 그 앱 설정만 읽어, 다른 앱 비밀값 오류가 이 앱을 막지 않는다.
+  const apps = parsePlayApps(env, onlyPackage);
   const budget = new RequestBudget();
   const db = meteredDatabase(env.DB, budget);
   const meteredFetch = ((input: URL | RequestInfo, init?: RequestInit) => {
@@ -359,19 +364,23 @@ class DiscordRejected extends Error {
   }
 }
 
-type WaitUntil = { waitUntil(promise: Promise<unknown>): void };
-
-async function runCron(env: PlayReviewWorkerEnv): Promise<void> {
-  try {
-    await pollPlayReviews(env);
-  } catch (error) {
-    console.error("Play review cron failed", error instanceof Error ? error.message : "unknown");
-    throw error;
-  }
-}
-
+/**
+ * 스케줄러 Worker(src/review-scheduler.ts)가 Service Binding으로 `POST /<packageName>`을 호출한다.
+ * 앱마다 따로 호출해 실행당 CPU 10ms·요청 50개 한도를 앱마다 받는다. 이 Worker에는 Cron이 없고,
+ * 공개 주소(workers.dev, 경로)를 열지 않아 바인딩으로만 닿는다.
+ * waitUntil을 쓰지 않고 끝까지 기다려, 스케줄러가 성공·실패를 받게 한다.
+ */
 export default {
-  async scheduled(_controller: unknown, env: PlayReviewWorkerEnv, ctx: WaitUntil) {
-    ctx.waitUntil(runCron(env));
+  async fetch(request: Request, env: PlayReviewWorkerEnv): Promise<Response> {
+    if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+    const packageName = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    try {
+      await pollPlayReviews(env, fetch, packageName);
+      return new Response("ok");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown";
+      console.error("Play review poll failed", message);
+      return new Response(message, { status: 500 });
+    }
   },
 };

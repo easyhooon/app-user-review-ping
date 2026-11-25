@@ -6,6 +6,8 @@
   "compatibility_date": "2026-10-13",
   // Cron 전용 Worker라 공개 URL을 열지 않는다.
   "workers_dev": false,
+  // 스케줄러(wrangler.review-scheduler.jsonc)가 Service Binding으로 fetch를 호출한다. 미리보기 URL도 열지 않는다.
+  "preview_urls": false,
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     "APP_NAME": "여비 iOS",

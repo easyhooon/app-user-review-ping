@@ -328,3 +328,25 @@ test("웹훅 주소가 잘못된 앱은 SENDING을 기록하기 전에 실패한
     /Invalid Discord endpoint/);
   assert.deepEqual(rows(f.db), []);
 });
+
+test("fetch는 POST /<packageName>으로 그 앱만 처리하고, 다른 앱 비밀값이 빠져도 영향받지 않는다", async () => {
+  const f = await fixture();
+  const worker = (await import("../src/play-review-worker.js")).default;
+  const env = { ...f.env, BANDALART_DISCORD_WEBHOOK_URL: "" };
+  const original = globalThis.fetch;
+  globalThis.fetch = f.fetcher;
+  try {
+    const get = await worker.fetch(new Request("https://internal/com.yeobee"), env);
+    assert.equal(get.status, 405);
+    const ok = await quietly(() => worker.fetch(new Request("https://internal/com.yeobee", { method: "POST" }), env));
+    assert.equal(ok.status, 200);
+    assert.deepEqual(f.db.prepare("SELECT package_name FROM play_review_apps").all().map((row) => row.package_name), [YEOBEE]);
+    const missing = await quietly(() => worker.fetch(new Request("https://internal/com.nexters.bandalart", { method: "POST" }), env));
+    assert.equal(missing.status, 500);
+    assert.match(await missing.text(), /BANDALART_\*/);
+    const unknown = await quietly(() => worker.fetch(new Request("https://internal/com.other", { method: "POST" }), env));
+    assert.equal(unknown.status, 500);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
