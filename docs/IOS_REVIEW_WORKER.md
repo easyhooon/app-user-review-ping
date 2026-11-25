@@ -1,6 +1,6 @@
 # iOS 고객 리뷰 Cloudflare Worker 운영
 
-2026-11-25부터 반다라트·여비 iOS 고객 리뷰 알림은 Cloudflare Worker가 담당합니다. 로컬 `pnpm ios:watch`(launchd)는 Worker 장애 때 되살릴 대체 경로로 남겨 둡니다. Google Play 리뷰 알림은 여전히 로컬 launchd로 돕니다.
+2026-11-25부터 반다라트·여비 iOS 고객 리뷰 알림은 Cloudflare Worker가 담당합니다. 로컬 `pnpm ios:watch`(launchd)는 Worker 장애 때 되살릴 대체 경로로 남겨 둡니다. Google Play 리뷰 알림은 [PLAY_REVIEW_WORKER.md](PLAY_REVIEW_WORKER.md)를 보세요. 무료 플랜 Cron 한도 때문에 iOS Worker도 자체 Cron 대신 리뷰 스케줄러가 호출합니다([REVIEW_SCHEDULER.md](REVIEW_SCHEDULER.md)).
 
 ## 구성
 
@@ -12,7 +12,7 @@
 | Apple 키 | 팀 키(`team`) | 개인 키(`individual`) |
 | 비밀값 | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` |
 
-- Cron Trigger: 15분마다(`*/15 * * * *`). 로컬 `pollIntervalSeconds: 900`과 같습니다. Apple 웹훅에는 고객 리뷰 이벤트가 없어 Cron으로만 조회합니다.
+- 실행: 15분마다. 로컬 `pollIntervalSeconds: 900`과 같습니다. Apple 웹훅에는 고객 리뷰 이벤트가 없어 주기 조회만 합니다. 처음에는 Worker마다 자체 Cron(`*/15`)이었고, 스케줄러로 옮긴 뒤에는 `triggers.crons: []`이고 스케줄러가 Service Binding으로 `POST /poll`을 호출합니다(공개 주소 없음, `preview_urls: false`).
 - D1: 두 Worker가 `app-user-review-ping` 데이터베이스 하나를 `app_id`로 나눠 씁니다. `review_apps`(기준점 저장 여부, lease), `reviews`(리뷰 ID, 내용 지문, 별점, 전송 중 표시). 스키마는 `migrations/0001_ios_reviews.sql`입니다.
 - Worker를 앱마다 둔 이유: 두 앱은 Apple 키 종류(팀/개인)와 Discord 채널이 다릅니다. 한 Worker에 묶으면 키·웹훅 쌍을 JSON 비밀값으로 관리해야 하고, 한 앱의 키 오류가 다른 앱 실행에 섞입니다. 코드는 같고 설정 파일만 다릅니다.
 - 공개 URL은 열지 않습니다(`workers_dev: false`).
