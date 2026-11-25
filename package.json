@@ -17,7 +17,8 @@
     "watch": "node --env-file-if-exists=.env --import tsx src/cli.ts watch",
     "test": "node --experimental-sqlite --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "ios:seed": "node --import tsx src/ios-review-seed-cli.ts"
+    "ios:seed": "node --import tsx src/ios-review-seed-cli.ts",
+    "play:seed": "node --import tsx src/play-review-seed-cli.ts"
   },
   "dependencies": {
     "google-auth-library": "^10.3.0"
