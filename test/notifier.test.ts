@@ -42,6 +42,64 @@ test("수정 리뷰의 별점 변경을 표시한다", () => {
   assert.match(message, /별점 변경: 2 → 4/);
 });
 
+test("반다라트 Android와 iOS 알림의 제목과 스토어 링크를 구분한다", () => {
+  const android = formatMessage({
+    kind: "new",
+    previous: null,
+    review: { ...review, packageName: "com.nexters.bandalart" },
+  });
+  const ios = formatMessage({
+    kind: "updated",
+    previous: null,
+    review: {
+      ...review,
+      packageName: "반다라트 iOS",
+      store: "app-store",
+      storeUrl: "https://apps.apple.com/app/id6743101965",
+    },
+  });
+  assert.match(android, /^\[반다라트 · Android\] ⭐ 새 사용자 리뷰/);
+  assert.match(android, /스토어: https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.nexters\.bandalart/);
+  assert.doesNotMatch(android, /apps\.apple\.com/);
+  assert.match(ios, /^\[반다라트 · iOS\] ✏️ 사용자 리뷰 수정/);
+  assert.match(ios, /스토어: https:\/\/apps\.apple\.com\/app\/id6743101965/);
+  assert.doesNotMatch(ios, /play\.google\.com/);
+});
+
+test("여비 Android와 출시 iOS 알림의 제목과 스토어 링크를 구분한다", () => {
+  const android = formatMessage({
+    kind: "new",
+    previous: null,
+    review: { ...review, packageName: "com.yeobee" },
+  });
+  const ios = formatMessage({
+    kind: "updated",
+    previous: null,
+    review: {
+      ...review,
+      packageName: "여비 iOS",
+      store: "app-store",
+      storeUrl: "https://apps.apple.com/app/id6475346701",
+    },
+  });
+  assert.match(android, /^\[여비 · Android\] ⭐ 새 사용자 리뷰/);
+  assert.match(android, /스토어: https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.yeobee/);
+  assert.doesNotMatch(android, /apps\.apple\.com/);
+  assert.match(ios, /^\[여비 · iOS\] ✏️ 사용자 리뷰 수정/);
+  assert.match(ios, /스토어: https:\/\/apps\.apple\.com\/app\/id6475346701/);
+  assert.doesNotMatch(ios, /play\.google\.com/);
+});
+
+test("테스트 알림은 제목에서 실제 후기가 아님을 표시한다", () => {
+  const message = formatMessage({
+    kind: "new",
+    previous: null,
+    test: true,
+    review: { ...review, packageName: "com.yeobee" },
+  });
+  assert.match(message, /^\[테스트 알림\] \[여비 · Android\]/);
+});
+
 test("Slack, Discord, Teams에 각 플랫폼 형식으로 전송한다", async () => {
   const calls: Array<{ url: string; body: unknown }> = [];
   const fetcher = async (url: string, init: RequestInit) => {

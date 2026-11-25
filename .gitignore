@@ -1,7 +1,11 @@
 node_modules/
 .env
+.env.ios
 .data/
 dist/
 coverage/
 watch.config.json
+ios.watch.config.json
 *.log
+.env.yeobee.ios
+yeobee.ios.watch.config.json

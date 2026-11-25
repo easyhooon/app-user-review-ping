@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 export interface AppConfig {
   packageName: string;
+  appStoreId?: string;
   slackWebhookEnv?: string;
   discordWebhookEnv?: string;
   teamsWebhookEnv?: string;
@@ -58,9 +59,14 @@ function parseApp(value: unknown, index: number): AppConfig {
   if (typeof app.packageName !== "string" || app.packageName.trim() === "") {
     throw new Error(`apps[${index}].packageName이 필요합니다.`);
   }
+  if (app.appStoreId !== undefined &&
+      (typeof app.appStoreId !== "string" || !/^\d+$/.test(app.appStoreId))) {
+    throw new Error(`apps[${index}].appStoreId는 숫자 문자열이어야 합니다.`);
+  }
 
   return {
     packageName: app.packageName,
+    ...(typeof app.appStoreId === "string" ? { appStoreId: app.appStoreId } : {}),
     ...optionalEnvironmentName(app, "slackWebhookEnv", index),
     ...optionalEnvironmentName(app, "discordWebhookEnv", index),
     ...optionalEnvironmentName(app, "teamsWebhookEnv", index),

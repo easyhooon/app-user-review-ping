@@ -9,6 +9,7 @@ export interface NotificationEvent {
   kind: ReviewNotificationKind;
   previous: StoredReview | null;
   review: ReviewObservation;
+  test?: boolean;
 }
 
 export interface Notifier {
@@ -105,14 +106,29 @@ export function formatMessage(event: NotificationEvent): string {
   const review = event.review;
   const stars = "★".repeat(review.starRating) +
     "☆".repeat(5 - review.starRating);
+  const appPlatform = review.packageName === "com.nexters.bandalart"
+    ? ["반다라트", "Android"]
+    : review.store === "app-store" && review.packageName === "반다라트 iOS"
+      ? ["반다라트", "iOS"]
+      : review.packageName === "com.yeobee" && review.store !== "app-store"
+        ? ["여비", "Android"]
+        : review.store === "app-store" && review.packageName === "여비 iOS"
+          ? ["여비", "iOS"]
+          : null;
+  const title = appPlatform
+    ? `[${appPlatform[0]} · ${appPlatform[1]}] ${event.kind === "new" ? "⭐ 새 사용자 리뷰" : "✏️ 사용자 리뷰 수정"}`
+    : `[App User Review Ping] ${review.store === "app-store"
+      ? (event.kind === "new" ? "⭐ 새 App Store 사용자 리뷰" : "✏️ App Store 사용자 리뷰 수정")
+      : titles[event.kind]}`;
   const lines = [
-    `[App User Review Ping] ${titles[event.kind]}`,
+    event.test ? `[테스트 알림] ${title}` : title,
     review.packageName,
     `${stars} (${review.starRating}/5) · ${review.authorName}`,
   ];
 
   const metadata = [
     review.reviewerLanguage ? `언어 ${review.reviewerLanguage}` : null,
+    review.reviewerTerritory ? `국가 ${review.reviewerTerritory}` : null,
     review.appVersionName || review.appVersionCode !== undefined
       ? `앱 ${review.appVersionName ?? "버전명 없음"}${
         review.appVersionCode !== undefined ? ` (${review.appVersionCode})` : ""
@@ -130,7 +146,12 @@ export function formatMessage(event: NotificationEvent): string {
   }
 
   lines.push("", normalizeReviewText(review.text));
-  lines.push(`작성/수정: ${review.lastModifiedAt}`);
+  lines.push(`${review.store === "app-store" ? "작성" : "작성/수정"}: ${review.lastModifiedAt}`);
+  const storeUrl = review.storeUrl ??
+    (review.packageName === "com.nexters.bandalart" || review.packageName === "com.yeobee"
+      ? `https://play.google.com/store/apps/details?id=${review.packageName}`
+      : null);
+  if (storeUrl) lines.push(`스토어: ${storeUrl}`);
   return lines.join("\n");
 }
 

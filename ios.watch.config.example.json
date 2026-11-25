@@ -1,0 +1,11 @@
+{
+  "pollIntervalSeconds": 900,
+  "stateFile": ".data/ios-state.json",
+  "apps": [
+    {
+      "packageName": "반다라트 iOS",
+      "appStoreId": "6743101965",
+      "discordWebhookEnv": "DISCORD_WEBHOOK_URL_BANDALART_IOS"
+    }
+  ]
+}

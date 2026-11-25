@@ -1,0 +1,11 @@
+{
+  "pollIntervalSeconds": 900,
+  "stateFile": ".data/yeobee-ios-state.json",
+  "apps": [
+    {
+      "packageName": "여비 iOS",
+      "appStoreId": "6475346701",
+      "discordWebhookEnv": "DISCORD_WEBHOOK_URL_YEOBEE_IOS"
+    }
+  ]
+}

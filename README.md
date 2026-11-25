@@ -2,7 +2,7 @@
 
 모바일 앱 스토어에 새 사용자 리뷰가 등록되거나 기존 리뷰가 수정되면 Slack, Discord 또는 Teams로 알려주는 작은 알리미입니다.
 
-현재 Google Play provider를 지원합니다. App Store Connect provider는 [Issue #1](https://github.com/easyhooon/app-user-review-ping/issues/1)에서 준비 중입니다.
+Google Play 감시와 별도 실행 경로의 App Store Connect 고객 리뷰 감시를 지원합니다. iOS 실행 설정은 아래를 참고하세요.
 
 Google Play 앱 **릴리스 심사 상태**를 감시하는 [Google Play Release Review Ping](https://github.com/easyhooon/google-play-release-review-ping)과 달리, 이 저장소는 스토어 사용자가 남긴 **별점과 리뷰 내용**을 감시합니다.
 
@@ -151,6 +151,18 @@ pnpm check
 세부 범위는 [`docs/MVP.md`](docs/MVP.md), 구조는 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), API 제약과 요청량은 [`docs/QUOTAS.md`](docs/QUOTAS.md)에서 확인할 수 있습니다.
 
 공식 문서: [Reply to Reviews API](https://developers.google.com/android-publisher/reply-to-reviews), [`reviews.list`](https://developers.google.com/android-publisher/api-ref/rest/v3/reviews/list)
+
+## 반다라트 iOS 준비
+
+`ios.watch.config.example.json`은 App Store ID `6743101965`의 **예시**입니다. 별도의 `ios.watch.config.json`으로 복사하고, `discordWebhookEnv`에는 iOS용 Discord 환경 변수 **이름**을 적으세요. 실제 웹훅 URL은 설정 JSON에 넣지 않습니다. iOS 상태는 `.data/ios-state.json`으로 Android 상태와 분리됩니다. 여비 iOS는 현재 설정에 포함되지 않습니다.
+
+`.env.ios`에는 `APP_STORE_CONNECT_KEY_TYPE=team`, 팀 `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_PATH`(`.p8`의 절대 경로)를 적습니다. 키 내용은 채팅, 저장소, 로그에 넣지 마세요. 이 팀 키는 관리자 역할이어서 리뷰 조회에 필요한 것보다 권한이 넓습니다. 사용을 줄이려면 나중에 리뷰 조회용 최소 권한 키를 별도로 검토하세요. 현재 개인 키는 기존 자동화 사용 여부를 확인하기 전까지 무효화하지 마세요. 개인 키를 사용할 경우 `APP_STORE_CONNECT_KEY_TYPE=individual`로 설정하고 Issuer ID는 생략합니다. 두 키 종류의 JWT 형식은 다릅니다.
+
+웹훅 URL을 준비했다면 `.env.ios`의 `DISCORD_WEBHOOK_URL_BANDALART_IOS`에 로컬에서 직접 적으세요. 설정과 권한을 확인한 후에만 `pnpm ios:once`로 첫 기준점을 만들고, 그 결과를 확인한 뒤 `pnpm ios:watch`를 별도 프로세스로 운영하세요. 이 저장소의 기존 `pnpm watch`는 Google Play 전용으로 유지됩니다. 첫 iOS 조회는 모든 현재 리뷰를 기준점으로 저장하며 과거 리뷰 알림을 보내지 않습니다. 이후 같은 리뷰 ID의 제목·본문·별점 변화는 다시 알립니다. Apple 응답에는 수정 시각이 없으므로 메시지의 날짜는 작성 시각이고, 변경 판정에는 내용 지문을 사용합니다.
+
+리뷰 API는 작성된 고객 리뷰를 반환합니다. 별점만 남긴 평점의 개별 이벤트는 이 방식으로 감시할 수 없습니다. 네트워크·인증·API·응답 오류가 나면 해당 실행의 상태를 저장하지 않고 실패로 보고합니다. 여러 채널 중 일부 전송만 성공한 경우 재시도 시 중복 알림이 갈 수 있습니다.
+
+Apple 공식 문서: [고객 리뷰 조회](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-customerreviews), [개인 키 생성과 관리](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/), [JWT 생성](https://developer.apple.com/documentation/appstoreconnectapi/generating-tokens-for-api-requests).
 
 ## License
 

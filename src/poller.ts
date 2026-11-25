@@ -61,8 +61,8 @@ async function processReview(
   const previous = store.get(review) ?? null;
   const kind = classifyReview(
     packageInitialized,
-    previous?.lastModifiedAt ?? null,
-    review.lastModifiedAt,
+    previous?.revision ?? previous?.lastModifiedAt ?? null,
+    review.revision ?? review.lastModifiedAt,
   );
 
   if (kind) {

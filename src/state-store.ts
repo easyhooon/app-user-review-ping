@@ -4,6 +4,7 @@ import type { ReviewObservation } from "./domain/review.js";
 
 export interface StoredReview {
   lastModifiedAt: string;
+  revision?: string;
   starRating: number;
   text: string;
   observedAt: string;
@@ -54,6 +55,7 @@ export class FileStateStore {
   set(review: ReviewObservation): void {
     this.state.reviews[reviewKey(review.packageName, review.reviewId)] = {
       lastModifiedAt: review.lastModifiedAt,
+      ...(review.revision ? { revision: review.revision } : {}),
       starRating: review.starRating,
       text: review.text,
       observedAt: new Date().toISOString(),
