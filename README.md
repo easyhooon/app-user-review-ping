@@ -4,6 +4,8 @@
 
 Google Play 감시와 별도 실행 경로의 App Store Connect 고객 리뷰 감시를 지원합니다. iOS 실행 설정은 아래를 참고하세요.
 
+> 2026-11-25부터 여비·반다라트 Google Play 리뷰 알림은 Cloudflare Worker `play-user-review-ping`이 담당합니다. 운영과 로컬로 되돌리는 방법은 [docs/PLAY_REVIEW_WORKER.md](docs/PLAY_REVIEW_WORKER.md)를 보세요. 아래 로컬 실행은 대체 경로입니다.
+
 Google Play 앱 **릴리스 심사 상태**를 감시하는 [Google Play Release Review Ping](https://github.com/easyhooon/google-play-release-review-ping)과 달리, 이 저장소는 스토어 사용자가 남긴 **별점과 리뷰 내용**을 감시합니다.
 
 ```text
