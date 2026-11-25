@@ -31,6 +31,22 @@ Cloudflare 문서(2026-11 확인)와 이 구조에 해당하는 값입니다.
 - CPU: Cron 실행당 10ms. 문서는 Service Binding으로 호출받은 Worker의 CPU를 호출마다 따로 제한하는지 분명히 적지 않습니다(과금은 합산이라고 적습니다). 이전할 때 실측해 확인합니다(아래 "측정").
 - 호출받는 Worker 안에서 하위 요청·D1 쿼리 50개 한도가 호출마다 따로인지도 문서가 분명하지 않습니다. Play Worker는 자기 요청을 50개 예산으로 셉니다. iOS Worker는 알림 10건 상한으로 34개 안에 듭니다. 한도가 사슬 전체로 묶여 있고 리뷰가 한꺼번에 몰리면, 보내는 도중 끊긴 알림이 SENDING으로 남을 수 있습니다(누락이지 중복은 아닙니다).
 
+## 측정 (2026-11-25 이전 때)
+
+`wrangler tail --format json`의 `cpuTime`(ms)입니다. 모두 `outcome: ok`였고 알림은 0건이었습니다.
+
+| Worker | 자체 Cron(08:45, 09:00) | 스케줄러 호출(08:52, 09:07) |
+| --- | --- | --- |
+| `review-ping-scheduler` | - | 3, 0 |
+| `yeobee-ios-review-ping` | 6, 8 | 10, 6 |
+| `bandalart-ios-review-ping` | 9, 7 | 8, 4 |
+| `play-user-review-ping` `/com.yeobee` | - | 8, 6 |
+| `play-user-review-ping` `/com.nexters.bandalart` | - | 17, 4 |
+
+- 한 스케줄러 실행에서 호출받은 Worker들의 CPU 합은 08:52에 46ms였는데 모두 성공했습니다. 호출받는 Worker의 CPU 한도는 호출마다 따로 적용됩니다. 한 Worker에 합쳤다면 10ms를 넘었을 것입니다.
+- Play 반다라트 첫 호출 17ms는 첫 실행(콜드 스타트, 키 가져오기)이고 두 번째는 4ms였습니다. 여비 iOS도 10ms 근처라, `exceededCpu`가 보이면 먼저 이 두 Worker를 봅니다.
+- 이전 뒤 계정 Cron은 3개입니다(`yeobee-testflight-ping`, `admob-revenue-ping`, `review-ping-scheduler`).
+
 ## 로그
 
 스케줄러 하나가 멈추면 네 앱 알림이 모두 멈춥니다. 실패를 따로 알리는 경로는 없고 tail과 대시보드 로그에만 남습니다. 리뷰 알림이 한동안 없으면 스케줄러 로그를 먼저 봅니다.
@@ -41,7 +57,7 @@ npx wrangler tail review-ping-scheduler
 
 정상 실행은 대상마다 `YEOBEE_IOS/poll ok`처럼 한 줄씩 찍힙니다. 실패는 `PLAY/com.yeobee 실패: HTTP 500 ...`처럼 찍히고, 자세한 원인은 호출받는 Worker의 tail에 있습니다.
 
-## 이전 순서
+## 이전 순서 (2026-11-25 완료)
 
 전제: iOS 리뷰 Worker 2개(`*/15`)가 이미 운영 중이고, Play 리뷰는 로컬 launchd 2개로 돕니다. 각 단계는 실패해도 알림이 두 번 가지 않습니다. 겹치면 lease가 막고, 빈 시간은 다음 호출이 메웁니다(리뷰는 API에 남아 있습니다. Play는 7일).
 

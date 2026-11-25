@@ -1,13 +1,12 @@
 // 리뷰 알림 스케줄러. 15분마다 iOS 리뷰 Worker 2개와 Play 리뷰 Worker(앱 2개)를 Service Binding으로 호출한다.
 // 무료 플랜 Cron Trigger가 계정당 5개라 리뷰 알림 전체가 이 Cron 하나를 쓴다. 운영 방법은 docs/REVIEW_SCHEDULER.md
-// 이전 기간에는 iOS Worker 자체 Cron(*/15)과 겹치지 않게 7분 늦춰 돈다. iOS Cron을 끈 뒤 "*/15 * * * *"로 바꾼다.
 {
   "name": "review-ping-scheduler",
   "main": "src/review-scheduler.ts",
   "compatibility_date": "2026-10-13",
   "workers_dev": false,
   "preview_urls": false,
-  "triggers": { "crons": ["7-59/15 * * * *"] },
+  "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     "TARGETS": "[{\"binding\":\"YEOBEE_IOS\",\"path\":\"/poll\"},{\"binding\":\"BANDALART_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.yeobee\"},{\"binding\":\"PLAY\",\"path\":\"/com.nexters.bandalart\"}]"
   },
