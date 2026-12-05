@@ -90,6 +90,18 @@ test("여비 Android와 출시 iOS 알림의 제목과 스토어 링크를 구�
   assert.doesNotMatch(ios, /play\.google\.com/);
 });
 
+test("키꾸와 RemoteScreen 알림에 앱과 플랫폼 제목을 붙인다", () => {
+  const titleOf = (packageName: string, store?: "app-store") =>
+    formatMessage({ kind: "new", previous: null, review: { ...review, packageName, store } }).split("\n")[0];
+  assert.equal(titleOf("키꾸 iOS", "app-store"), "[키꾸 · iOS] ⭐ 새 사용자 리뷰");
+  assert.equal(titleOf("RemoteScreen iOS", "app-store"), "[RemoteScreen · iOS] ⭐ 새 사용자 리뷰");
+  assert.equal(titleOf("io.github.teamentry.kiku"), "[키꾸 · Android] ⭐ 새 사용자 리뷰");
+  assert.equal(titleOf("com.sharing.screen.android"), "[RemoteScreen · Android] ⭐ 새 사용자 리뷰");
+  // 스토어가 다르면 같은 이름이어도 표를 섞지 않는다.
+  assert.match(titleOf("키꾸 iOS"), /^\[App User Review Ping\]/);
+  assert.match(titleOf("toString", "app-store"), /^\[App User Review Ping\]/);
+});
+
 test("테스트 알림은 제목에서 실제 후기가 아님을 표시한다", () => {
   const message = formatMessage({
     kind: "new",

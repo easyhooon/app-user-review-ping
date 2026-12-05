@@ -1,0 +1,25 @@
+// RemoteScreen iOS 고객 리뷰 알림. 리뷰 스케줄러(wrangler.review-scheduler.jsonc)가 15분마다 호출하면 App Store Connect 고객 리뷰를 조회해 새 리뷰·수정 리뷰를 Discord에 알린다.
+// 비밀값: APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_PRIVATE_KEY, DISCORD_WEBHOOK_URL, APP_STORE_CONNECT_ISSUER_ID
+{
+  "name": "remotescreen-ios-review-ping",
+  "main": "src/ios-review-worker.ts",
+  "compatibility_date": "2026-10-13",
+  // Cron 전용 Worker라 공개 URL을 열지 않는다.
+  "workers_dev": false,
+  // 스케줄러(wrangler.review-scheduler.jsonc)가 Service Binding으로 fetch를 호출한다. 미리보기 URL도 열지 않는다.
+  "preview_urls": false,
+  "triggers": { "crons": [] },
+  "vars": {
+    "APP_NAME": "RemoteScreen iOS",
+    "APP_STORE_ID": "6834323738",
+    "APP_STORE_CONNECT_KEY_TYPE": "team"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "app-user-review-ping",
+      "database_id": "49a02b7b-4d2a-430e-ba98-28081a6f30cc",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

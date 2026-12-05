@@ -17,6 +17,23 @@ const titles: Record<ReviewNotificationKind, string> = {
 };
 
 /**
+ * 제목에 [앱 · 플랫폼]을 붙일 앱. App Store는 Worker·CLI의 APP_NAME, Google Play는 패키지명으로 찾는다.
+ * 표에 없는 앱은 [App User Review Ping] 제목을 쓴다.
+ */
+const appStoreApps: Record<string, readonly [string, string]> = {
+  "반다라트 iOS": ["반다라트", "iOS"],
+  "여비 iOS": ["여비", "iOS"],
+  "키꾸 iOS": ["키꾸", "iOS"],
+  "RemoteScreen iOS": ["RemoteScreen", "iOS"],
+};
+const playApps: Record<string, readonly [string, string]> = {
+  "com.nexters.bandalart": ["반다라트", "Android"],
+  "com.yeobee": ["여비", "Android"],
+  "io.github.teamentry.kiku": ["키꾸", "Android"],
+  "com.sharing.screen.android": ["RemoteScreen", "Android"],
+};
+
+/**
  * maxLength를 주면 리뷰 본문을 줄여 메시지 전체를 그 길이 안에 맞춘다.
  * Discord는 2000자를 넘는 메시지를 400으로 거절하므로 Worker는 2000을 넘긴다.
  */
@@ -26,15 +43,8 @@ export function formatMessage(
   const review = event.review;
   const stars = "★".repeat(review.starRating) +
     "☆".repeat(5 - review.starRating);
-  const appPlatform = review.packageName === "com.nexters.bandalart"
-    ? ["반다라트", "Android"]
-    : review.store === "app-store" && review.packageName === "반다라트 iOS"
-      ? ["반다라트", "iOS"]
-      : review.packageName === "com.yeobee" && review.store !== "app-store"
-        ? ["여비", "Android"]
-        : review.store === "app-store" && review.packageName === "여비 iOS"
-          ? ["여비", "iOS"]
-          : null;
+  const knownApps = review.store === "app-store" ? appStoreApps : playApps;
+  const appPlatform = Object.hasOwn(knownApps, review.packageName) ? knownApps[review.packageName] : null;
   const title = appPlatform
     ? `[${appPlatform[0]} · ${appPlatform[1]}] ${event.kind === "new" ? "⭐ 새 사용자 리뷰" : "✏️ 사용자 리뷰 수정"}`
     : `[App User Review Ping] ${review.store === "app-store"
