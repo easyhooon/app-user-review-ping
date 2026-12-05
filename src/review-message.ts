@@ -78,7 +78,7 @@ export function formatMessage(
   const bodyIndex = lines.push("", normalizeReviewText(review.text)) - 1;
   lines.push(`${review.store === "app-store" ? "작성" : "작성/수정"}: ${review.lastModifiedAt}`);
   const storeUrl = review.storeUrl ??
-    (review.packageName === "com.nexters.bandalart" || review.packageName === "com.yeobee"
+    (review.store !== "app-store" && Object.hasOwn(playApps, review.packageName)
       ? `https://play.google.com/store/apps/details?id=${review.packageName}`
       : null);
   if (storeUrl) lines.push(`스토어: ${storeUrl}`);

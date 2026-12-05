@@ -102,6 +102,17 @@ test("키꾸와 RemoteScreen 알림에 앱과 플랫폼 제목을 붙인다", ()
   assert.match(titleOf("toString", "app-store"), /^\[App User Review Ping\]/);
 });
 
+test("Play 앱 표에 있는 Android 알림에만 Play 스토어 링크를 붙인다", () => {
+  const messageOf = (packageName: string) =>
+    formatMessage({ kind: "new", previous: null, review: { ...review, packageName } });
+  assert.match(
+    messageOf("io.github.teamentry.kiku"),
+    /스토어: https:\/\/play\.google\.com\/store\/apps\/details\?id=io\.github\.teamentry\.kiku$/,
+  );
+  assert.doesNotMatch(messageOf("com.example.app"), /스토어:/);
+  assert.doesNotMatch(messageOf("toString"), /스토어:/);
+});
+
 test("테스트 알림은 제목에서 실제 후기가 아님을 표시한다", () => {
   const message = formatMessage({
     kind: "new",
