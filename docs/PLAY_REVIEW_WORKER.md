@@ -18,7 +18,7 @@
 - 공개 URL은 열지 않습니다(`workers_dev: false`, `preview_urls: false`, 경로 없음). `fetch`는 Service Binding으로만 닿고 `POST`만 받습니다.
 - 인증은 `google-auth-library` 대신 `src/google-jwt.ts`가 WebCrypto RS256으로 JWT를 서명해 `https://oauth2.googleapis.com/token`에서 access token을 받습니다(scope `androidpublisher`). store-release-review-ping 저장소의 같은 파일을 복사한 것입니다.
 
-키꾸·RemoteScreen은 아직 Play에 출시하지 않아 `PLAY_APPS`에만 있고 스케줄러 `TARGETS`에는 없습니다. 출시하면 서비스 계정에 Play Console 리뷰 권한을 주고, `KIKU_*`·`REMOTESCREEN_*` 비밀값 2개씩을 넣은 뒤, 스케줄러 `TARGETS`에 `{"binding":"PLAY","path":"/io.github.teamentry.kiku"}`, `{"binding":"PLAY","path":"/com.sharing.screen.android"}`를 더해 배포합니다. 첫 호출은 기준점 실행입니다.
+키꾸는 2026-12-05부터 스케줄러 `TARGETS`에 있습니다. 비밀값 `KIKU_GOOGLE_SERVICE_ACCOUNT_JSON`(secrets의 `android/io.github.teamentry.kiku/play-service-account.json.age`)과 `KIKU_DISCORD_WEBHOOK_URL`을 넣기 전까지 키꾸 호출만 실패하고 다른 앱은 영향을 받지 않습니다. RemoteScreen은 아직 Play에 출시하지 않아 `PLAY_APPS`에만 있습니다. 출시하면 서비스 계정에 Play Console 리뷰 권한을 주고, `REMOTESCREEN_*` 비밀값 2개를 넣은 뒤, 스케줄러 `TARGETS`에 `{"binding":"PLAY","path":"/com.sharing.screen.android"}`를 더해 배포합니다. 첫 호출은 기준점 실행입니다.
 
 ## 동작
 

@@ -1,6 +1,6 @@
 # 리뷰 알림 스케줄러 (Cron 하나로 리뷰 Worker 호출)
 
-Cloudflare 무료 플랜은 Cron Trigger가 **계정당 5개**입니다. 이 계정에는 테스트플라이트, Play 심사, AdMob 알림도 Cron을 써야 합니다. 그래서 리뷰 알림 전체(iOS 4개 앱, Play 2개 앱)는 Cron 하나를 씁니다. 스케줄러 Worker `review-ping-scheduler`가 15분마다 리뷰 Worker들을 Service Binding으로 호출합니다.
+Cloudflare 무료 플랜은 Cron Trigger가 **계정당 5개**입니다. 이 계정에는 테스트플라이트, Play 심사, AdMob 알림도 Cron을 써야 합니다. 그래서 리뷰 알림 전체(iOS 4개 앱, Play 3개 앱)는 Cron 하나를 씁니다. 스케줄러 Worker `review-ping-scheduler`가 15분마다 리뷰 Worker들을 Service Binding으로 호출합니다.
 
 ```text
 Cron (review-ping-scheduler)
@@ -9,7 +9,8 @@ Cron (review-ping-scheduler)
   ├─ KIKU_IOS      POST /poll                 → kiku-ios-review-ping
   ├─ REMOTESCREEN_IOS POST /poll              → remotescreen-ios-review-ping
   ├─ PLAY          POST /com.yeobee           → play-user-review-ping
-  └─ PLAY          POST /com.nexters.bandalart → play-user-review-ping
+  ├─ PLAY          POST /com.nexters.bandalart → play-user-review-ping
+  └─ PLAY          POST /io.github.teamentry.kiku → play-user-review-ping
 ```
 
 | 구성 | 값 |

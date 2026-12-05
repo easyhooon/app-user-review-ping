@@ -4,7 +4,7 @@
 //         BANDALART_GOOGLE_SERVICE_ACCOUNT_JSON, BANDALART_DISCORD_WEBHOOK_URL,
 //         KIKU_GOOGLE_SERVICE_ACCOUNT_JSON, KIKU_DISCORD_WEBHOOK_URL,
 //         REMOTESCREEN_GOOGLE_SERVICE_ACCOUNT_JSON, REMOTESCREEN_DISCORD_WEBHOOK_URL
-// 키꾸·RemoteScreen은 Play 출시 전이라 스케줄러 TARGETS에 넣지 않았다. 출시 후 비밀값을 넣고 TARGETS에 추가한다.
+// RemoteScreen은 Play 출시 전이라 스케줄러 TARGETS에 넣지 않았다. 출시 후 비밀값을 넣고 TARGETS에 추가한다.
 {
   "name": "play-user-review-ping",
   "main": "src/play-review-worker.ts",
