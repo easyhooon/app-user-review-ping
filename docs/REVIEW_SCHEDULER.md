@@ -1,11 +1,13 @@
 # 리뷰 알림 스케줄러 (Cron 하나로 리뷰 Worker 호출)
 
-Cloudflare 무료 플랜은 Cron Trigger가 **계정당 5개**입니다. 이 계정에는 테스트플라이트, Play 심사, AdMob 알림도 Cron을 써야 합니다. 그래서 리뷰 알림 전체(iOS 2개 앱, Play 2개 앱)는 Cron 하나를 씁니다. 스케줄러 Worker `review-ping-scheduler`가 15분마다 리뷰 Worker들을 Service Binding으로 호출합니다.
+Cloudflare 무료 플랜은 Cron Trigger가 **계정당 5개**입니다. 이 계정에는 테스트플라이트, Play 심사, AdMob 알림도 Cron을 써야 합니다. 그래서 리뷰 알림 전체(iOS 4개 앱, Play 2개 앱)는 Cron 하나를 씁니다. 스케줄러 Worker `review-ping-scheduler`가 15분마다 리뷰 Worker들을 Service Binding으로 호출합니다.
 
 ```text
 Cron (review-ping-scheduler)
   ├─ YEOBEE_IOS    POST /poll                 → yeobee-ios-review-ping
   ├─ BANDALART_IOS POST /poll                 → bandalart-ios-review-ping
+  ├─ KIKU_IOS      POST /poll                 → kiku-ios-review-ping
+  ├─ REMOTESCREEN_IOS POST /poll              → remotescreen-ios-review-ping
   ├─ PLAY          POST /com.yeobee           → play-user-review-ping
   └─ PLAY          POST /com.nexters.bandalart → play-user-review-ping
 ```
@@ -27,7 +29,7 @@ Cloudflare 문서(2026-11 확인)와 이 구조에 해당하는 값입니다.
 
 - Cron Trigger: 계정당 5개. 리뷰 알림은 스케줄러 1개만 씁니다.
 - Worker 수: 계정당 100개.
-- Service Binding 호출은 호출하는 쪽 하위 요청 50개에 1개씩 들어갑니다. 스케줄러는 4개를 씁니다. 한 요청 사슬의 Worker 호출은 32개까지입니다.
+- Service Binding 호출은 호출하는 쪽 하위 요청 50개에 1개씩 들어갑니다. 스케줄러는 6개를 씁니다. 한 요청 사슬의 Worker 호출은 32개까지입니다.
 - CPU: Cron 실행당 10ms. 문서는 Service Binding으로 호출받은 Worker의 CPU를 호출마다 따로 제한하는지 분명히 적지 않습니다(과금은 합산이라고 적습니다). 이전할 때 실측해 확인합니다(아래 "측정").
 - 호출받는 Worker 안에서 하위 요청·D1 쿼리 50개 한도가 호출마다 따로인지도 문서가 분명하지 않습니다. Play Worker는 자기 요청을 50개 예산으로 셉니다. iOS Worker는 알림 10건 상한으로 34개 안에 듭니다. 한도가 사슬 전체로 묶여 있고 리뷰가 한꺼번에 몰리면, 보내는 도중 끊긴 알림이 SENDING으로 남을 수 있습니다(누락이지 중복은 아닙니다).
 
@@ -49,7 +51,7 @@ Cloudflare 문서(2026-11 확인)와 이 구조에 해당하는 값입니다.
 
 ## 로그
 
-스케줄러 하나가 멈추면 네 앱 알림이 모두 멈춥니다. 실패를 따로 알리는 경로는 없고 tail과 대시보드 로그에만 남습니다. 리뷰 알림이 한동안 없으면 스케줄러 로그를 먼저 봅니다.
+스케줄러 하나가 멈추면 리뷰 알림이 모두 멈춥니다. 실패를 따로 알리는 경로는 없고 tail과 대시보드 로그에만 남습니다. 리뷰 알림이 한동안 없으면 스케줄러 로그를 먼저 봅니다.
 
 ```bash
 npx wrangler tail review-ping-scheduler

@@ -156,7 +156,7 @@ pnpm check
 
 ## 반다라트 iOS 준비
 
-> 2026-11-25부터 반다라트·여비 iOS 리뷰 알림은 Cloudflare Worker가 담당합니다. 운영과 로컬로 되돌리는 방법은 [docs/IOS_REVIEW_WORKER.md](docs/IOS_REVIEW_WORKER.md)를 보세요. 아래 로컬 실행은 대체 경로입니다.
+> 2026-11-25부터 반다라트·여비 iOS 리뷰 알림은 Cloudflare Worker가 담당합니다(2026-12-05부터 키꾸·RemoteScreen iOS 포함). 운영과 로컬로 되돌리는 방법은 [docs/IOS_REVIEW_WORKER.md](docs/IOS_REVIEW_WORKER.md)를 보세요. 아래 로컬 실행은 대체 경로입니다.
 
 `ios.watch.config.example.json`은 App Store ID `6743101965`의 **예시**입니다. 별도의 `ios.watch.config.json`으로 복사하고, `discordWebhookEnv`에는 iOS용 Discord 환경 변수 **이름**을 적으세요. 실제 웹훅 URL은 설정 JSON에 넣지 않습니다. iOS 상태는 `.data/ios-state.json`으로 Android 상태와 분리됩니다. 여비 iOS는 현재 설정에 포함되지 않습니다.
 

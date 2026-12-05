@@ -1,16 +1,18 @@
 # iOS 고객 리뷰 Cloudflare Worker 운영
 
-2026-11-25부터 반다라트·여비 iOS 고객 리뷰 알림은 Cloudflare Worker가 담당합니다. 로컬 `pnpm ios:watch`(launchd)는 Worker 장애 때 되살릴 대체 경로로 남겨 둡니다. Google Play 리뷰 알림은 [PLAY_REVIEW_WORKER.md](PLAY_REVIEW_WORKER.md)를 보세요. 무료 플랜 Cron 한도 때문에 iOS Worker도 자체 Cron 대신 리뷰 스케줄러가 호출합니다([REVIEW_SCHEDULER.md](REVIEW_SCHEDULER.md)).
+2026-11-25부터 반다라트·여비 iOS 고객 리뷰 알림은 Cloudflare Worker가 담당합니다. 2026-12-05에 키꾸·RemoteScreen iOS를 더했습니다. 로컬 `pnpm ios:watch`(launchd)는 Worker 장애 때 되살릴 대체 경로로 남겨 둡니다. Google Play 리뷰 알림은 [PLAY_REVIEW_WORKER.md](PLAY_REVIEW_WORKER.md)를 보세요. 무료 플랜 Cron 한도 때문에 iOS Worker도 자체 Cron 대신 리뷰 스케줄러가 호출합니다([REVIEW_SCHEDULER.md](REVIEW_SCHEDULER.md)).
 
 ## 구성
 
-| 구성 | 반다라트 | 여비 |
-| --- | --- | --- |
-| Worker | `bandalart-ios-review-ping` | `yeobee-ios-review-ping` |
-| 설정 | `wrangler.bandalart-ios-reviews.jsonc` | `wrangler.yeobee-ios-reviews.jsonc` |
-| App Store ID | `6743101965` | `6475346701` |
-| Apple 키 | 팀 키(`team`) | 개인 키(`individual`) |
-| 비밀값 | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` |
+| 구성 | 반다라트 | 여비 | 키꾸 | RemoteScreen |
+| --- | --- | --- | --- | --- |
+| Worker | `bandalart-ios-review-ping` | `yeobee-ios-review-ping` | `kiku-ios-review-ping` | `remotescreen-ios-review-ping` |
+| 설정 | `wrangler.bandalart-ios-reviews.jsonc` | `wrangler.yeobee-ios-reviews.jsonc` | `wrangler.kiku-ios-reviews.jsonc` | `wrangler.remotescreen-ios-reviews.jsonc` |
+| App Store ID | `6743101965` | `6475346701` | `6839604924` | `6834323738` |
+| Apple 키 | 팀 키(`team`) | 개인 키(`individual`) | TeamEntry 팀 키(`team`) | TeamEntry 팀 키(`team`) |
+| 비밀값 | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL` | 반다라트와 같음 | 반다라트와 같음 |
+
+- 키꾸·RemoteScreen은 로컬 폴러를 거치지 않고 Worker로 바로 시작했습니다. seed가 없으므로 첫 호출이 기준점 실행(`baseline=true`, 알림 없음)이고, 그 뒤 리뷰부터 알립니다. RemoteScreen은 iOS·Mac이 한 App Store 앱(유니버설 구입)이라 Mac 리뷰도 이 Worker로 옵니다.
 
 - 실행: 15분마다. 로컬 `pollIntervalSeconds: 900`과 같습니다. Apple 웹훅에는 고객 리뷰 이벤트가 없어 주기 조회만 합니다. 처음에는 Worker마다 자체 Cron(`*/15`)이었고, 스케줄러로 옮긴 뒤에는 `triggers.crons: []`이고 스케줄러가 Service Binding으로 `POST /poll`을 호출합니다(공개 주소 없음, `preview_urls: false`).
 - D1: 두 Worker가 `app-user-review-ping` 데이터베이스 하나를 `app_id`로 나눠 씁니다. `review_apps`(기준점 저장 여부, lease), `reviews`(리뷰 ID, 내용 지문, 별점, 전송 중 표시). 스키마는 `migrations/0001_ios_reviews.sql`입니다.
@@ -54,7 +56,7 @@ npx wrangler tail yeobee-ios-review-ping
 
 정상 실행 로그는 `여비 iOS cron reviews=45 notifications=0 deferred=0 baseline=false skipped=false` 형태입니다. 실패는 `cron poll failed`로 찍히고 다음 Cron이 다시 조회합니다.
 
-코드를 바꾼 뒤에는 `pnpm check`와 `npx wrangler deploy --dry-run -c <설정>`을 통과시키고 두 Worker를 모두 배포합니다.
+코드를 바꾼 뒤에는 `pnpm check`와 `npx wrangler deploy --dry-run -c <설정>`을 통과시키고 iOS Worker를 모두 배포합니다.
 
 ```bash
 npx wrangler deploy -c wrangler.bandalart-ios-reviews.jsonc
@@ -62,6 +64,14 @@ npx wrangler deploy -c wrangler.bandalart-ios-reviews.jsonc
 
 ```bash
 npx wrangler deploy -c wrangler.yeobee-ios-reviews.jsonc
+```
+
+```bash
+npx wrangler deploy -c wrangler.kiku-ios-reviews.jsonc
+```
+
+```bash
+npx wrangler deploy -c wrangler.remotescreen-ios-reviews.jsonc
 ```
 
 비밀값은 화면에 출력하지 않고 stdin으로 넣습니다. 예: `.p8` 키를 바꿀 때

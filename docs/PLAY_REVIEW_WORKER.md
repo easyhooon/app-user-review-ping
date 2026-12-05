@@ -7,7 +7,7 @@
 | 구성 | 값 |
 | --- | --- |
 | Worker | `play-user-review-ping` (설정 `wrangler.play-reviews.jsonc`, 코드 `src/play-review-worker.ts`) |
-| 앱 | `PLAY_APPS` 변수: `com.yeobee`(접두어 `YEOBEE`), `com.nexters.bandalart`(접두어 `BANDALART`) |
+| 앱 | `PLAY_APPS` 변수: `com.yeobee`(접두어 `YEOBEE`), `com.nexters.bandalart`(접두어 `BANDALART`), `io.github.teamentry.kiku`(접두어 `KIKU`), `com.sharing.screen.android`(접두어 `REMOTESCREEN`) |
 | 비밀값 | `<접두어>_GOOGLE_SERVICE_ACCOUNT_JSON`(서비스 계정 JSON 키 파일 내용), `<접두어>_DISCORD_WEBHOOK_URL` |
 | 서비스 계정 | 여비 `yeobeeios` 프로젝트, 반다라트 `bandalart-396909` 프로젝트. 로컬과 같은 키 파일 |
 | 호출 | 스케줄러 `review-ping-scheduler`가 Service Binding으로 `POST /com.yeobee`, `POST /com.nexters.bandalart`를 따로 호출. 15분마다로 로컬 `pollIntervalSeconds: 900`과 같습니다. Play에는 리뷰 웹훅이 없습니다 |
@@ -17,6 +17,8 @@
 - D1은 iOS 리뷰와 같은 데이터베이스를 쓰되 테이블을 나눴습니다. 무료 플랜 DB는 계정당 10개라 저장소당 하나로 두고, 테이블을 나눠 Play 쪽 seed나 되돌리기가 iOS 행을 건드리지 않게 했습니다.
 - 공개 URL은 열지 않습니다(`workers_dev: false`, `preview_urls: false`, 경로 없음). `fetch`는 Service Binding으로만 닿고 `POST`만 받습니다.
 - 인증은 `google-auth-library` 대신 `src/google-jwt.ts`가 WebCrypto RS256으로 JWT를 서명해 `https://oauth2.googleapis.com/token`에서 access token을 받습니다(scope `androidpublisher`). store-release-review-ping 저장소의 같은 파일을 복사한 것입니다.
+
+키꾸·RemoteScreen은 아직 Play에 출시하지 않아 `PLAY_APPS`에만 있고 스케줄러 `TARGETS`에는 없습니다. 출시하면 서비스 계정에 Play Console 리뷰 권한을 주고, `KIKU_*`·`REMOTESCREEN_*` 비밀값 2개씩을 넣은 뒤, 스케줄러 `TARGETS`에 `{"binding":"PLAY","path":"/io.github.teamentry.kiku"}`, `{"binding":"PLAY","path":"/com.sharing.screen.android"}`를 더해 배포합니다. 첫 호출은 기준점 실행입니다.
 
 ## 동작
 
