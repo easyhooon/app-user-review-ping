@@ -1,4 +1,4 @@
-// 리뷰 알림 스케줄러. 15분마다 iOS 리뷰 Worker 4개와 Play 리뷰 Worker(앱 3개)를 Service Binding으로 호출한다.
+// 리뷰 알림 스케줄러. 15분마다 iOS 리뷰 Worker 4개와 Play 리뷰 Worker(앱 4개)를 Service Binding으로 호출한다.
 // 무료 플랜 Cron Trigger가 계정당 5개라 리뷰 알림 전체가 이 Cron 하나를 쓴다. 운영 방법은 docs/REVIEW_SCHEDULER.md
 {
   "name": "review-ping-scheduler",
@@ -8,7 +8,7 @@
   "preview_urls": false,
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
-    "TARGETS": "[{\"binding\":\"YEOBEE_IOS\",\"path\":\"/poll\"},{\"binding\":\"BANDALART_IOS\",\"path\":\"/poll\"},{\"binding\":\"KIKU_IOS\",\"path\":\"/poll\"},{\"binding\":\"REMOTESCREEN_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.yeobee\"},{\"binding\":\"PLAY\",\"path\":\"/com.nexters.bandalart\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.kiku\"}]"
+    "TARGETS": "[{\"binding\":\"YEOBEE_IOS\",\"path\":\"/poll\"},{\"binding\":\"BANDALART_IOS\",\"path\":\"/poll\"},{\"binding\":\"KIKU_IOS\",\"path\":\"/poll\"},{\"binding\":\"REMOTESCREEN_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.yeobee\"},{\"binding\":\"PLAY\",\"path\":\"/com.nexters.bandalart\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.kiku\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.musicstatics\"}]"
   },
   "services": [
     { "binding": "YEOBEE_IOS", "service": "yeobee-ios-review-ping" },

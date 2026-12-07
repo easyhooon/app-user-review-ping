@@ -31,6 +31,7 @@ const playApps: Record<string, readonly [string, string]> = {
   "com.yeobee": ["여비", "Android"],
   "io.github.teamentry.kiku": ["키꾸", "Android"],
   "com.sharing.screen.android": ["RemoteScreen", "Android"],
+  "io.github.teamentry.musicstatics": ["ILoveMyTaste", "Android"],
 };
 
 /**
