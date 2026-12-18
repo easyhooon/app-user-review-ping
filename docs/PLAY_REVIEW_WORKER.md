@@ -7,7 +7,7 @@
 | 구성 | 값 |
 | --- | --- |
 | Worker | `play-user-review-ping` (설정 `wrangler.play-reviews.jsonc`, 코드 `src/play-review-worker.ts`) |
-| 앱 | `PLAY_APPS` 변수: `com.yeobee`(접두어 `YEOBEE`), `com.nexters.bandalart`(접두어 `BANDALART`), `io.github.teamentry.kiku`(접두어 `KIKU`), `com.sharing.screen.android`(접두어 `REMOTESCREEN`) |
+| 앱 | `PLAY_APPS` 변수: `com.yeobee`(접두어 `YEOBEE`), `com.nexters.bandalart`(접두어 `BANDALART`), `io.github.teamentry.kiku`(접두어 `KIKU`), `com.sharing.screen.android`(접두어 `REMOTESCREEN`), `io.github.teamentry.musicstatics`(접두어 `MUSICSTATICS`) |
 | 비밀값 | `<접두어>_GOOGLE_SERVICE_ACCOUNT_JSON`(서비스 계정 JSON 키 파일 내용), `<접두어>_DISCORD_WEBHOOK_URL` |
 | 서비스 계정 | 여비 `yeobeeios` 프로젝트, 반다라트 `bandalart-396909` 프로젝트. 로컬과 같은 키 파일 |
 | 호출 | 스케줄러 `review-ping-scheduler`가 Service Binding으로 `POST /com.yeobee`, `POST /com.nexters.bandalart`를 따로 호출. 15분마다로 로컬 `pollIntervalSeconds: 900`과 같습니다. Play에는 리뷰 웹훅이 없습니다 |
