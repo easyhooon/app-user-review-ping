@@ -291,3 +291,41 @@ test("seed SQL은 기준점 표시를 리뷰 행 뒤에 넣는다", () => {
   }, "여비 iOS", "1");
   assert.ok(sql.indexOf("INSERT INTO reviews") < sql.indexOf("INSERT INTO review_apps"));
 });
+
+test("App Store 번역은 옵트인일 때만 내용만 전송하고 기존 알림과 중복 기준을 유지한다", async () => {
+  const f = await fixture();
+  await pollReviewWorker(f.env, f.fetcher);
+  const requests: string[] = [];
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    if (new URL(String(input)).hostname !== "translation.googleapis.com") return f.fetcher(input, init);
+    assert.equal((init?.headers as Record<string, string>)["x-goog-api-key"], "synthetic-key");
+    const request = JSON.parse(String(init?.body));
+    requests.push(request.q);
+    assert.deepEqual(request, { q: request.q, target: "ko", format: "text" });
+    if (request.q.includes("Service quite slow")) return new Response("{}", { status: 502 });
+    if (request.q.includes("키보드")) {
+      return Response.json({ data: { translations: [{ detectedSourceLanguage: "ko", translatedText: "한국어 리뷰" }] } });
+    }
+    return Response.json({ data: { translations: [{ detectedSourceLanguage: "ja", translatedText: "사용하기 편해요." }] } });
+  }) as typeof fetch;
+  f.state.reviews = [review("old", { title: "Old app", body: "Good so far" })];
+  await pollReviewWorker(f.env, fetcher);
+  assert.deepEqual(requests, []);
+  f.state.reviews.push(
+    review("ja", { title: "便利", body: "使いやすい。" }),
+    review("kr", { title: "좋아요", body: "쓰기가 편해요." }),
+    review("kr-mixed", { title: "Kiku 키보드", body: "쓰기가 편해요." }),
+    review("error", { title: "English", body: "Service quite slow." }),
+    review("sensitive", { title: "Order details", body: "My contact is me@example.test" }),
+  );
+  const enabled = { ...f.env, REVIEW_TRANSLATION_API_KEY: "synthetic-key" };
+  await pollReviewWorker(enabled, fetcher);
+  assert.deepEqual(requests.sort(), ["English\nService quite slow.", "Kiku 키보드\n쓰기가 편해요.", "便利\n使いやすい。"].sort());
+  assert.ok(f.state.sent.some((content) => content.includes("원문\n便利\n使いやすい。\n\n한국어 번역\n사용하기 편해요.")));
+  for (const title of ["좋아요", "Kiku 키보드", "English", "Order details"]) {
+    const msg = f.state.sent.find((content) => content.includes(title))!;
+    assert.doesNotMatch(msg, /한국어 번역/);
+  }
+  assert.equal((await pollReviewWorker(enabled, fetcher)).notifications, 0);
+  assert.equal(requests.length, 3);
+});

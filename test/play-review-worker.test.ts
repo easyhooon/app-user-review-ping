@@ -405,3 +405,55 @@ test("fetch는 POST /<packageName>으로 그 앱만 처리하고, 다른 앱 비
     globalThis.fetch = original;
   }
 });
+
+test("Play는 발송할 외국어 리뷰만 번역하여 원문과 함께 한 번 보내고, 한국어·오류·수정 경쟁은 원문만 보낸다", async () => {
+  const f = await fixture();
+  const english = review("en", { text: "Love this keyboard!" });
+  const japanese = review("ja", { text: "とても使いやすいです。" });
+  const mixed = review("mixed", { text: "Ótimo 키보드, really useful!" });
+  const korean = review("ko", { text: "쓰기 좋아요." });
+  const failed = review("failure", { text: "Me gusta esta app." });
+  const stale = review("stale", { text: "A working keyboard." });
+  f.state.reviews[YEOBEE] = [review("already-seen", { text: "Old review" })];
+  await poll(f);
+  f.state.reviews[YEOBEE]!.push(english, japanese, mixed, korean, failed, stale);
+  const samples = new Map([
+    ["en", { review: english, translated: "이 키보드가 정말 좋아요!" }],
+    ["ja", { review: japanese, translated: "아주 쓰기 편해요." }],
+    ["mixed", { review: mixed, translated: "훌륭하고 정말 유용한 키보드예요!" }],
+    ["ko", { review: korean, translated: null }],
+    ["stale", { review: { ...stale, seconds: stale.seconds + 2 }, translated: "잘 작동하는 키보드예요." }],
+  ]);
+  const translationCalls: string[] = [];
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (!url.searchParams.has("translationLanguage")) return f.fetcher(input, init);
+    assert.equal(url.searchParams.get("translationLanguage"), "ko");
+    assert.equal(url.hostname, "androidpublisher.googleapis.com");
+    assert.equal((init?.headers as Record<string, string>).authorization, "Bearer ya29.test");
+    assert.equal(init?.body, undefined);
+    f.counter.requests++;
+    const id = url.pathname.split("/").pop()!;
+    translationCalls.push(id);
+    const sample = samples.get(id);
+    if (!sample) return new Response("{}", { status: 503 });
+    const [body] = playPage([sample.review]).reviews;
+    if (sample.translated) {
+      const user = body!.comments[0]!.userComment;
+      Object.assign(user, { originalText: user.text, text: sample.translated });
+    }
+    return Response.json(body);
+  }) as typeof fetch;
+
+  assert.equal((await poll(f, fetcher))[0]!.notifications, 6);
+  for (const item of [english, japanese, mixed]) {
+    const translated = samples.get(item.id)!.translated!;
+    assert.ok(f.state.sent.some(({ content }) => content.includes(`원문\n${item.text}\n\n한국어 번역\n${translated}`)));
+  }
+  for (const item of [korean, failed, stale]) {
+    const msg = f.state.sent.find(({ content }) => content.includes(item.text))!.content;
+    assert.doesNotMatch(msg, /한국어 번역/);
+  }
+  assert.equal((await poll(f, fetcher))[0]!.notifications, 0);
+  assert.deepEqual(translationCalls.sort(), ["en", "failure", "ja", "ko", "mixed", "stale"]);
+});

@@ -106,3 +106,13 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.easyhooon.yeobee.ios
 ```
 
 반다라트는 `com.easyhooon.bandalart.ios-user-review-ping.plist`로 같은 순서를 따릅니다.
+
+### 선택: Discord 원문과 한국어 번역
+
+App Store Connect 리뷰 API에는 번역 옵션이 없습니다. 기본 동작은 기존과 같은 원문 알림입니다. 앱별 Worker에서 **별도 승인 후에만** Google Cloud Translation Basic v2의 제한된 API 키를 `REVIEW_TRANSLATION_API_KEY` 비밀값으로 등록합니다. 이 기능은 Cloud Translation 서비스 활성화, API 키 제한, 사용량 한도 및 비용 확인이 필요합니다.
+
+- 기존 채널과 알림 템플릿에 원문·한국어 번역을 함께 붙입니다. 알림을 보낼 리뷰의 제목·본문만 번역에 사용하며 닉네임, 리뷰 ID, 앱 정보, 웹훅 정보는 제외합니다. 한글만 있는 리뷰, 링크·연락처 등 민감 패턴이 있는 문장과 5,000자를 넘는 문장은 요청을 건너뜁니다. 패턴 검사가 모든 개인정보를 걸러내지는 않으므로 배포 전에 번역 서비스로의 전송 범위를 검토합니다.
+- 자동 감지 결과가 한국어이거나 번역을 받지 못하면 원문만 보냅니다. 번역문은 DB나 로그에 남기지 않습니다.
+- 비활성화는 Worker의 이 비밀값을 제거하면 됩니다. 기존 알림이나 상태 테이블을 바꾸지 않으며, 로컬 대체 폴러는 원문을 유지합니다.
+
+[App Store 리뷰 API](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-customerreviews) · [Google 번역 API](https://docs.cloud.google.com/translate/docs/reference/rest/v2/translate)

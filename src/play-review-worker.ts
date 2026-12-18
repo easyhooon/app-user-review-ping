@@ -1,6 +1,6 @@
 import type { ReviewObservation } from "./domain/review.js";
 import { googleAccessToken, parseServiceAccount } from "./google-jwt.js";
-import { listPlayReviews, type ReviewListResponse } from "./google-play-reviews.js";
+import { listPlayReviews, translatePlayReview, type ReviewListResponse } from "./google-play-reviews.js";
 import { formatMessage } from "./review-message.js";
 
 // 로컬 `watch`(src/cli.ts + src/poller.ts, launchd)를 Cron Trigger와 D1로 옮긴 것이다.
@@ -238,7 +238,11 @@ async function pollApp(
         break;
       }
       try {
-        await sendOnce(db, packageName, review, previousById.get(review.reviewId) ?? null, discordUrl, fetcher);
+        // 이미 lease 연장을 썼으므로 남은 3회 전송 + lease 해제와 뒤 앱 몫을 우선한다.
+        const korean = budget.remaining >= SEND_COST + 1 + reserveForLater
+          ? await translatePlayReview(review, token, fetcher)
+          : undefined;
+        await sendOnce(db, packageName, review, previousById.get(review.reviewId) ?? null, discordUrl, fetcher, korean);
         result.notifications++;
       } catch (error) {
         if (!(error instanceof DiscordRejected)) throw error;
@@ -291,7 +295,7 @@ function revisionOf(review: ReviewObservation): string {
 
 async function sendOnce(
   db: Database, packageName: string, review: ReviewObservation, previous: StoredRow | null,
-  discordUrl: URL, fetcher: typeof fetch,
+  discordUrl: URL, fetcher: typeof fetch, korean?: string,
 ): Promise<void> {
   // 보내기 전에 새 지문과 sending = 1로 기록한다. 전송 뒤 기록 전에 실행이 끊겨도 다음 실행이 다시 보내지 않는다.
   // 대가로, 전송 도중 끊기면 그 알림은 빠지고 sending = 1로 남는다(중복보다 누락을 택한다).
@@ -303,7 +307,7 @@ async function sendOnce(
   const content = formatMessage({
     kind: previous ? "updated" : "new",
     previous: previous ? { starRating: previous.star_rating } : null,
-    review,
+    review, korean,
   }, { maxLength: DISCORD_MAX_LENGTH });
   try {
     await sendDiscord(discordUrl, content, fetcher);

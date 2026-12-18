@@ -180,3 +180,15 @@ test("설정한 앱별 웹훅 환경 변수가 없으면 시작을 거부한다"
     /TEAMS_APP가 필요합니다/,
   );
 });
+
+test("원문과 번역이 길어도 한 Discord 알림에 두 문단을 남기고 멘션·마크다운을 무력화한다", () => {
+  const content = formatMessage({
+    kind: "new", previous: null,
+    review: { ...review, text: "Original @everyone • [link](https://example.test/) " + "🌱".repeat(1800) },
+    korean: "번역 **제목** " + "🍀".repeat(1500),
+  }, { maxLength: 2000 });
+  assert.ok(content.length <= 2000);
+  assert.match(content, /원문\nOriginal @\u200beveryone/);
+  assert.match(content, /한국어 번역\n번역 \\\*\\\*제목\\\*\\\*/);
+  assert.doesNotMatch(content, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u);
+});
