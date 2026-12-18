@@ -1,6 +1,7 @@
 import { appleWorkerToken, validWorkerKeyConfig, type AppleWorkerKey } from "./apple-jwt.js";
 import { AppStoreClient, type ApplePage } from "./app-store-reviews.js";
 import type { ReviewObservation } from "./domain/review.js";
+import { translateAppleReview } from "./korean-review.js";
 import { formatMessage } from "./review-message.js";
 
 // 로컬 `ios:watch`(src/ios-cli.ts + src/poller.ts)를 Cron Trigger와 D1로 옮긴 것이다. Worker 하나가 앱 하나를 맡는다.
@@ -25,6 +26,8 @@ export interface ReviewWorkerEnv extends AppleWorkerKey {
   APP_NAME: string;
   APP_STORE_ID: string;
   DISCORD_WEBHOOK_URL: string;
+  /** 선택 설정. 이 키가 없으면 리뷰 원문을 외부 번역 서비스에 보내지 않는다. */
+  REVIEW_TRANSLATION_API_KEY?: string;
 }
 
 export interface ReviewPollResult {
@@ -126,7 +129,8 @@ export async function pollReviewWorker(
       ).bind(Date.now() + LEASE_MS, appId, leaseToken).run();
       if (renewed.meta.changes === 0) break;
       try {
-        await sendOnce(env, appId, review, previousById.get(review.reviewId) ?? null, discordUrl, fetcher);
+        const korean = await translateAppleReview(review.text, env.REVIEW_TRANSLATION_API_KEY, fetcher);
+        await sendOnce(env, appId, review, previousById.get(review.reviewId) ?? null, discordUrl, fetcher, korean);
         result.notifications++;
       } catch (error) {
         if (!(error instanceof DiscordRejected)) throw error;
@@ -164,7 +168,7 @@ export async function pollReviewWorker(
 
 async function sendOnce(
   env: ReviewWorkerEnv, appId: string, review: ReviewObservation, previous: StoredRow | null,
-  discordUrl: URL, fetcher: typeof fetch,
+  discordUrl: URL, fetcher: typeof fetch, korean?: string,
 ): Promise<void> {
   // 보내기 전에 새 지문과 sending = 1로 기록한다. 전송 뒤 기록 전에 실행이 끊겨도 다음 실행이 다시 보내지 않는다.
   // 대가로, 전송 도중 끊기면 그 알림은 빠지고 sending = 1로 남는다(중복보다 누락을 택한다).
@@ -176,7 +180,7 @@ async function sendOnce(
   const content = formatMessage({
     kind: previous ? "updated" : "new",
     previous: previous ? { starRating: previous.star_rating } : null,
-    review,
+    review, korean,
   }, { maxLength: DISCORD_MAX_LENGTH });
   try {
     await sendDiscord(discordUrl, content, fetcher);

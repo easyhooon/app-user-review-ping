@@ -8,6 +8,7 @@ export interface ReviewMessageEvent {
   /** 수정 알림의 "별점 변경" 줄에만 쓴다. */
   previous: (Pick<StoredReview, "starRating"> & Partial<StoredReview>) | null;
   review: ReviewObservation;
+  korean?: string;
   test?: boolean;
 }
 
@@ -75,25 +76,52 @@ export function formatMessage(
     lines.push(`별점 변경: ${event.previous.starRating} → ${review.starRating}`);
   }
 
-  const bodyIndex = lines.push("", normalizeReviewText(review.text)) - 1;
+  const original = normalizeReviewText(review.text);
+  const bodyIndex = lines.push("", original) - 1;
   lines.push(`${review.store === "app-store" ? "작성" : "작성/수정"}: ${review.lastModifiedAt}`);
   const storeUrl = review.storeUrl ??
     (review.store !== "app-store" && Object.hasOwn(playApps, review.packageName)
       ? `https://play.google.com/store/apps/details?id=${review.packageName}`
       : null);
   if (storeUrl) lines.push(`스토어: ${storeUrl}`);
-  const message = lines.join("\n");
   const maxLength = options.maxLength;
+  if (event.korean) {
+    const labels = ["원문", "한국어 번역"];
+    const fixed = lines.join("\n").length - original.length + labels.join("").length + 4;
+    const room = maxLength === undefined ? Infinity : maxLength - fixed;
+    if (room >= 32) {
+      const source = literalReviewText(original);
+      const korean = literalReviewText(event.korean);
+      const sourceRoom = Math.max(Math.floor(room / 2), room - korean.length);
+      const keptSource = trimText(source, sourceRoom);
+      const keptKorean = trimText(korean, room - keptSource.length);
+      lines[bodyIndex] = `${labels[0]}\n${keptSource}\n\n${labels[1]}\n${keptKorean}`;
+      return lines.join("\n");
+    }
+  }
+  const message = lines.join("\n");
   if (maxLength === undefined || message.length <= maxLength) return message;
-  const marker = "… (이하 생략)";
-  const room = maxLength - (message.length - lines[bodyIndex]!.length) - marker.length;
-  if (room < 1) return message.slice(0, maxLength);
-  // 서로게이트 쌍 중간에서 자르지 않는다.
-  let cut = room;
-  const code = lines[bodyIndex]!.charCodeAt(cut - 1);
-  if (code >= 0xd800 && code <= 0xdbff) cut -= 1;
-  lines[bodyIndex] = `${lines[bodyIndex]!.slice(0, cut)}${marker}`;
+  const room = maxLength - (message.length - original.length);
+  if (room < 1) return trimText(message, maxLength);
+  lines[bodyIndex] = trimText(original, room);
   return lines.join("\n");
+}
+
+function trimText(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  if (limit <= 0) return "";
+  const marker = limit > 9 ? "… (이하 생략)" : "…";
+  let cut = limit - marker.length;
+  const code = text.charCodeAt(cut - 1);
+  if (code >= 0xd800 && code <= 0xdbff) cut -= 1;
+  // Markdown escape 중간을 자르면 다음 줄 줄바꿈을 먹을 수 있다.
+  while (cut && text[cut - 1] === "\\") cut -= 1;
+  return text.slice(0, cut) + marker;
+}
+
+function literalReviewText(text: string): string {
+  return text.replace(/@/g, "@\u200b").replace(/https?:\/\/|www\./gi, (prefix) =>
+    prefix.replace(/[:.]/, "$&\u200b")).replace(/[\\`*_~<>|\[\]#]/g, "\\$&");
 }
 
 function normalizeReviewText(text: string): string {

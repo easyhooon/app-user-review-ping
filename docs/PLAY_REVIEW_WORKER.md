@@ -128,3 +128,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.easyhooon.yeobee.pla
 ```
 
 반다라트는 `com.easyhooon.bandalart.app-user-review-ping.plist`로 같은 순서를 따릅니다.
+
+### Discord 원문과 한국어 번역
+
+신규·수정되어 실제 전송을 앞둔 리뷰만 [Google Play 내장 번역](https://developers.google.com/android-publisher/reply-to-reviews#translating-review-text)을 한국어로 조회합니다. 별도 번역 서비스로 본문을 보내지 않으며 기존 Play 인증을 그대로 씁니다. 동일 리뷰·수정 시각·별점과 원문이 맞는 번역만 붙입니다. 한국어 리뷰, 실패·시간 초과, 실행당 요청 한도에 근접한 경우 원문만 보냅니다. 기준점·중복 판단은 기존의 무번역 목록 응답을 사용하므로 최초 동기화나 이미 보낸 리뷰를 재전송하지 않습니다. 로컬 대체 폴러는 원문을 유지합니다.
