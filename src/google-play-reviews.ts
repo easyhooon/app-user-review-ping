@@ -71,7 +71,7 @@ export async function translatePlayReview(
     const response = await fetcher(url, {
       headers: { authorization: `Bearer ${token}`, accept: "application/json" },
       signal: AbortSignal.timeout(TRANSLATION_TIMEOUT_MS),
-      redirect: "error",
+      redirect: "manual",
     });
     if (!response.ok) return;
     const body = await response.json() as ReviewResponse;

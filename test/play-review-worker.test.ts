@@ -428,6 +428,8 @@ test("Play는 발송할 외국어 리뷰만 번역하여 원문과 함께 한 �
   const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input));
     if (!url.searchParams.has("translationLanguage")) return f.fetcher(input, init);
+    // Workers의 fetch는 redirect: "error"를 지원하지 않고 요청 전에 TypeError를 던진다.
+    if (init?.redirect === "error") throw new TypeError("Invalid redirect value");
     assert.equal(url.searchParams.get("translationLanguage"), "ko");
     assert.equal(url.hostname, "androidpublisher.googleapis.com");
     assert.equal((init?.headers as Record<string, string>).authorization, "Bearer ya29.test");

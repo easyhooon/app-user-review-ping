@@ -298,6 +298,8 @@ test("App Store 번역은 옵트인일 때만 내용만 전송하고 기존 알�
   const requests: string[] = [];
   const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
     if (new URL(String(input)).hostname !== "translation.googleapis.com") return f.fetcher(input, init);
+    // Workers의 fetch는 redirect: "error"를 지원하지 않고 요청 전에 TypeError를 던진다.
+    if (init?.redirect === "error") throw new TypeError("Invalid redirect value");
     assert.equal((init?.headers as Record<string, string>)["x-goog-api-key"], "synthetic-key");
     const request = JSON.parse(String(init?.body));
     requests.push(request.q);
