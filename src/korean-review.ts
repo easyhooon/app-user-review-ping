@@ -26,7 +26,7 @@ export async function translateAppleReview(
       headers: { "content-type": "application/json", "x-goog-api-key": key.trim() },
       body: JSON.stringify({ q: text, target: "ko", format: "text" }),
       signal: AbortSignal.timeout(TRANSLATION_TIMEOUT_MS),
-      redirect: "error",
+      redirect: "manual",
     });
     if (!response.ok) return;
     const body = await response.json() as { data?: { translations?: Array<{ detectedSourceLanguage?: string; translatedText?: unknown }> } };
