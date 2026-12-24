@@ -2,7 +2,7 @@ import { appleWorkerToken, validWorkerKeyConfig, type AppleWorkerKey } from "./a
 import { AppStoreClient, type ApplePage } from "./app-store-reviews.js";
 import type { ReviewObservation } from "./domain/review.js";
 import { translateAppleReview } from "./korean-review.js";
-import { formatMessage } from "./review-message.js";
+import { formatDiscordReview } from "./review-message.js";
 
 // 로컬 `ios:watch`(src/ios-cli.ts + src/poller.ts)를 Cron Trigger와 D1로 옮긴 것이다. Worker 하나가 앱 하나를 맡는다.
 // 상태 파일 대신 D1의 review_apps(기준점 저장 여부, lease)와 reviews(리뷰별 내용 지문)를 쓴다.
@@ -51,7 +51,6 @@ const LEASE_MS = 120_000;
 // 무료 플랜은 실행당 D1 쿼리 50개다. 알림 1건에 쿼리 3개(lease 연장, SENDING 기록, 확정)를 쓰므로
 // 고정 쿼리 4개와 합쳐 34개 안에 들도록 상한을 둔다. 남은 알림은 다음 Cron이 보낸다.
 const MAX_SENDS_PER_RUN = 10;
-const DISCORD_MAX_LENGTH = 2000;
 
 export async function pollReviewWorker(
   env: ReviewWorkerEnv, fetcher: typeof fetch = fetch,
@@ -177,11 +176,11 @@ async function sendOnce(
      ON CONFLICT (app_id, review_id) DO UPDATE SET revision = excluded.revision,
        star_rating = excluded.star_rating, sending = 1`,
   ).bind(appId, review.reviewId, review.revision, review.starRating).run();
-  const content = formatMessage({
+  const content = formatDiscordReview({
     kind: previous ? "updated" : "new",
     previous: previous ? { starRating: previous.star_rating } : null,
     review, korean,
-  }, { maxLength: DISCORD_MAX_LENGTH });
+  });
   try {
     await sendDiscord(discordUrl, content, fetcher);
   } catch (error) {
@@ -219,11 +218,11 @@ function discordEndpoint(webhookUrl: string): URL {
   return url;
 }
 
-async function sendDiscord(url: URL, content: string, fetcher: typeof fetch): Promise<void> {
+async function sendDiscord(url: URL, content: ReturnType<typeof formatDiscordReview>, fetcher: typeof fetch): Promise<void> {
   const response = await fetcher(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    body: JSON.stringify(content),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (response.status >= 400 && response.status < 500) throw new DiscordRejected(response.status);

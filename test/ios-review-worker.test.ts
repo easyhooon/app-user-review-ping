@@ -36,6 +36,14 @@ function review(id: string, overrides: Partial<Review> = {}): Review {
   return { id, rating: 5, title: `제목 ${id}`, body: `본문 ${id}`, created: `2026-11-0${id.length % 9 + 1}T00:00:00Z`, ...overrides };
 }
 
+function embedText(body: { embeds: [{ title: string; description: string; color: number; footer: { text: string }; url?: string }]; allowed_mentions: unknown }): string {
+  assert.equal(body.embeds.length, 1);
+  const e = body.embeds[0];
+  assert.ok(e.title.length <= 256 && e.description.length <= 4096);
+  assert.ok(Number.isInteger(e.color));
+  return [e.title, e.footer.text, e.description, ...(e.url ? [`스토어: ${e.url}`] : [])].join("\n");
+}
+
 async function fixture(options: { discordStatus?: number } = {}) {
   const counter = { queries: 0 };
   const db = await d1(counter);
@@ -53,11 +61,11 @@ async function fixture(options: { discordStatus?: number } = {}) {
     const url = new URL(String(input));
     if (url.hostname === "discord.com") {
       state.discordCalls++;
-      const body = JSON.parse(String(init?.body)) as { content: string; allowed_mentions: unknown };
+      const body = JSON.parse(String(init?.body)) as Parameters<typeof embedText>[0];
       assert.deepEqual(body.allowed_mentions, { parse: [] });
       assert.equal(url.searchParams.get("wait"), "true");
-      assert.ok(body.content.length <= 2000);
-      if (state.discordStatus === 200) state.sent.push(body.content);
+      assert.ok(embedText(body).length <= 2000);
+      if (state.discordStatus === 200) state.sent.push(embedText(body));
       return new Response("{}", { status: state.discordStatus });
     }
     assert.match(String((init?.headers as Record<string, string>).authorization), /^Bearer .+\..+\..+$/);

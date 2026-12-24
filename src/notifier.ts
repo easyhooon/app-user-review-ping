@@ -3,7 +3,7 @@ import type {
   ReviewNotificationKind,
   ReviewObservation,
 } from "./domain/review.js";
-import { formatMessage } from "./review-message.js";
+import { formatMessage, formatDiscordReview } from "./review-message.js";
 import type { StoredReview } from "./state-store.js";
 
 export { formatMessage } from "./review-message.js";
@@ -45,7 +45,7 @@ export class WebhookNotifier implements Notifier {
     const response = await this.fetcher(this.url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(webhookBody(this.platform, message)),
+      body: JSON.stringify(this.platform === "discord" ? formatDiscordReview(event) : webhookBody(this.platform, message)),
     });
 
     if (!response.ok) {
@@ -129,7 +129,6 @@ function createAppNotifiers(
 
 function webhookBody(platform: WebhookPlatform, message: string): unknown {
   if (platform === "slack") return { text: message };
-  if (platform === "discord") return { content: message };
 
   return {
     type: "message",

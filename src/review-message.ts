@@ -33,6 +33,8 @@ const playApps: Record<string, readonly [string, string]> = {
   "io.github.teamentry.kiku": ["키꾸", "Android"],
   "com.sharing.screen.android": ["RemoteScreen", "Android"],
   "io.github.teamentry.musicstatics": ["ILoveMyTaste", "Android"],
+  "io.github.teamentry.letterbox": ["LetterBox", "Android"],
+  "com.booth.home.lgvv": ["Yeppi", "Android"],
 };
 
 /**
@@ -127,4 +129,29 @@ function literalReviewText(text: string): string {
 
 function normalizeReviewText(text: string): string {
   return text.replaceAll("\t", "\n").trim() || "(내용 없음)";
+}
+
+/** Keep the established 2000-character budget and translation handling, then
+ * put the title, text and identifier in separate Discord embed regions. */
+export function formatDiscordReview(event: ReviewMessageEvent) {
+  const lines = formatMessage(event, { maxLength: 2000 }).split("\n");
+  const title = lines.shift()!;
+  const identifier = lines.shift()!;
+  const last = lines.at(-1);
+  const url = last?.startsWith("스토어: https://") ? last.slice("스토어: ".length) : undefined;
+  // Only links from the trusted store API or our constructed Google Play listing.
+  let storeUrl: string | undefined;
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && ["apps.apple.com", "play.google.com"].includes(parsed.hostname)) storeUrl = url;
+    } catch { /* keep original metadata text */ }
+  }
+  if (storeUrl) lines.pop();
+  const color = event.review.starRating <= 2 ? 0xe74c3c : event.review.starRating === 3 ? 0xf1c40f : 0x2ecc71;
+  return {
+    embeds: [{ title: trimText(title, 256), description: lines.join("\n") || " ",
+      footer: { text: trimText(identifier, 1024) }, color, ...(storeUrl ? { url: storeUrl } : {}) }],
+    allowed_mentions: { parse: [] },
+  };
 }

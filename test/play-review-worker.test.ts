@@ -72,6 +72,14 @@ function playPage(reviews: Review[]) {
 const YEOBEE = "com.yeobee";
 const BANDALART = "com.nexters.bandalart";
 
+function embedText(body: { embeds: [{ title: string; description: string; color: number; footer: { text: string }; url?: string }]; allowed_mentions: unknown }): string {
+  assert.equal(body.embeds.length, 1);
+  const e = body.embeds[0];
+  assert.ok(e.title.length <= 256 && e.description.length <= 4096);
+  assert.ok(Number.isInteger(e.color));
+  return [e.title, e.footer.text, e.description, ...(e.url ? [`스토어: ${e.url}`] : [])].join("\n");
+}
+
 async function fixture() {
   const counter = { requests: 0 };
   const { raw, database } = await d1(counter);
@@ -99,11 +107,11 @@ async function fixture() {
     if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "ya29.test" });
     if (url.hostname === "discord.com") {
       state.discordCalls++;
-      const body = JSON.parse(String(init?.body)) as { content: string; allowed_mentions: unknown };
+      const body = JSON.parse(String(init?.body)) as Parameters<typeof embedText>[0];
       assert.deepEqual(body.allowed_mentions, { parse: [] });
       assert.equal(url.searchParams.get("wait"), "true");
-      assert.ok(body.content.length <= 2000);
-      if (state.discordStatus === 200) state.sent.push({ channel: url.pathname.split("/").pop()!, content: body.content });
+      assert.ok(embedText(body).length <= 2000);
+      if (state.discordStatus === 200) state.sent.push({ channel: url.pathname.split("/").pop()!, content: embedText(body) });
       return new Response("{}", { status: state.discordStatus });
     }
     assert.equal(url.hostname, "androidpublisher.googleapis.com");

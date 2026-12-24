@@ -139,7 +139,7 @@ test("Slack, Discord, Teams에 각 플랫폼 형식으로 전송한다", async (
 
   assert.equal(calls.length, 3);
   assert.equal(typeof (calls[0]?.body as { text?: unknown }).text, "string");
-  assert.equal(typeof (calls[1]?.body as { content?: unknown }).content, "string");
+  assert.equal(typeof (calls[1]?.body as { embeds?: Array<{ title: string }> }).embeds?.[0]?.title, "string");
   const teams = calls[2]?.body as {
     attachments?: Array<{ content?: { type?: string } }>;
   };
