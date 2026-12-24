@@ -1,7 +1,7 @@
 import type { ReviewObservation } from "./domain/review.js";
 import { googleAccessToken, parseServiceAccount } from "./google-jwt.js";
 import { listPlayReviews, translatePlayReview, type ReviewListResponse } from "./google-play-reviews.js";
-import { formatMessage } from "./review-message.js";
+import { formatDiscordReview } from "./review-message.js";
 
 // 로컬 `watch`(src/cli.ts + src/poller.ts, launchd)를 Cron Trigger와 D1로 옮긴 것이다.
 // 무료 플랜은 계정당 Cron Trigger가 5개뿐이라 이 Worker에는 Cron이 없다. 스케줄러 Worker가 Service Binding으로
@@ -59,7 +59,6 @@ interface StoredRow {
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const REQUEST_TIMEOUT_MS = 15_000;
 const LEASE_MS = 120_000;
-const DISCORD_MAX_LENGTH = 2000;
 // 무료 플랜은 실행당 하위 요청(fetch) 50개, D1 쿼리 50개다. 둘이 따로 세어지는지 문서가 분명하지 않아 합쳐서 센다.
 const REQUEST_BUDGET = 50;
 // 앱 하나를 알림 없이 처리하는 데 드는 요청: 기준점 확인, 토큰, lease 획득, 목록 1쪽, 저장 행 조회, lease 해제
@@ -304,11 +303,11 @@ async function sendOnce(
      ON CONFLICT (package_name, review_id) DO UPDATE SET revision = excluded.revision,
        star_rating = excluded.star_rating, sending = 1`,
   ).bind(packageName, review.reviewId, revisionOf(review), review.starRating).run();
-  const content = formatMessage({
+  const content = formatDiscordReview({
     kind: previous ? "updated" : "new",
     previous: previous ? { starRating: previous.star_rating } : null,
     review, korean,
-  }, { maxLength: DISCORD_MAX_LENGTH });
+  });
   try {
     await sendDiscord(discordUrl, content, fetcher);
   } catch (error) {
@@ -369,11 +368,11 @@ function discordEndpoint(webhookUrl: string): URL {
   return url;
 }
 
-async function sendDiscord(url: URL, content: string, fetcher: typeof fetch): Promise<void> {
+async function sendDiscord(url: URL, content: ReturnType<typeof formatDiscordReview>, fetcher: typeof fetch): Promise<void> {
   const response = await fetcher(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    body: JSON.stringify(content),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (response.status >= 400 && response.status < 500) throw new DiscordRejected(response.status);

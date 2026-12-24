@@ -1,0 +1,21 @@
+[
+  {
+    "before": "[여비 · Android] ✏️ 사용자 리뷰 수정\ncom.yeobee\n★★☆☆☆ (2/5) · 테스트 리뷰어\n언어 en · 국가 US · 앱 1.5.3 (10503)\n별점 변경: 4 → 2\n\n원문\nUseful app, but I could not add a trip.\n\n한국어 번역\n유용한 앱이지만 여행을 추가하지 못했어요.\n작성/수정: 2026-12-24T00:00:00Z\n스토어: https://play.google.com/store/apps/details?id=com.yeobee",
+    "after": {
+      "embeds": [
+        {
+          "title": "[여비 · Android] ✏️ 사용자 리뷰 수정",
+          "description": "★★☆☆☆ (2/5) · 테스트 리뷰어\n언어 en · 국가 US · 앱 1.5.3 (10503)\n별점 변경: 4 → 2\n\n원문\nUseful app, but I could not add a trip.\n\n한국어 번역\n유용한 앱이지만 여행을 추가하지 못했어요.\n작성/수정: 2026-12-24T00:00:00Z",
+          "footer": {
+            "text": "com.yeobee"
+          },
+          "color": 15158332,
+          "url": "https://play.google.com/store/apps/details?id=com.yeobee"
+        }
+      ],
+      "allowed_mentions": {
+        "parse": []
+      }
+    }
+  }
+]
