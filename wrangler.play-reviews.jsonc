@@ -15,7 +15,7 @@
   "preview_urls": false,
   "triggers": { "crons": [] },
   "vars": {
-    "PLAY_APPS": "[{\"packageName\":\"com.yeobee\",\"secretPrefix\":\"YEOBEE\"},{\"packageName\":\"com.nexters.bandalart\",\"secretPrefix\":\"BANDALART\"},{\"packageName\":\"io.github.teamentry.kiku\",\"secretPrefix\":\"KIKU\"},{\"packageName\":\"com.sharing.screen.android\",\"secretPrefix\":\"REMOTESCREEN\"},{\"packageName\":\"io.github.teamentry.musicstatics\",\"secretPrefix\":\"MUSICSTATICS\"}]"
+    "PLAY_APPS": "[{\"packageName\":\"com.yeobee\",\"secretPrefix\":\"YEOBEE\"},{\"packageName\":\"com.nexters.bandalart\",\"secretPrefix\":\"BANDALART\"},{\"packageName\":\"io.github.teamentry.kiku\",\"secretPrefix\":\"KIKU\"},{\"packageName\":\"com.sharing.screen.android\",\"secretPrefix\":\"REMOTESCREEN\"},{\"packageName\":\"io.github.teamentry.musicstatics\",\"secretPrefix\":\"MUSICSTATICS\"},{\"packageName\":\"com.teamentry.senior\",\"secretPrefix\":\"AGORA\"}]"
   },
   "d1_databases": [
     {
