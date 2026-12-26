@@ -8,13 +8,15 @@
   "preview_urls": false,
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
-    "TARGETS": "[{\"binding\":\"YEOBEE_IOS\",\"path\":\"/poll\"},{\"binding\":\"BANDALART_IOS\",\"path\":\"/poll\"},{\"binding\":\"KIKU_IOS\",\"path\":\"/poll\"},{\"binding\":\"REMOTESCREEN_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.yeobee\"},{\"binding\":\"PLAY\",\"path\":\"/com.nexters.bandalart\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.kiku\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.musicstatics\"}]"
+    "TARGETS": "[{\"binding\":\"YEOBEE_IOS\",\"path\":\"/poll\"},{\"binding\":\"BANDALART_IOS\",\"path\":\"/poll\"},{\"binding\":\"KIKU_IOS\",\"path\":\"/poll\"},{\"binding\":\"REMOTESCREEN_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.yeobee\"},{\"binding\":\"PLAY\",\"path\":\"/com.nexters.bandalart\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.kiku\"},{\"binding\":\"PLAY\",\"path\":\"/io.github.teamentry.musicstatics\"},{\"binding\":\"AGORA_IOS\",\"path\":\"/poll\"},{\"binding\":\"PLAY\",\"path\":\"/com.teamentry.senior\"},{\"binding\":\"AGORA_PLAY_RELEASE\",\"path\":\"/poll\"}]"
   },
   "services": [
     { "binding": "YEOBEE_IOS", "service": "yeobee-ios-review-ping" },
     { "binding": "BANDALART_IOS", "service": "bandalart-ios-review-ping" },
     { "binding": "KIKU_IOS", "service": "kiku-ios-review-ping" },
     { "binding": "REMOTESCREEN_IOS", "service": "remotescreen-ios-review-ping" },
-    { "binding": "PLAY", "service": "play-user-review-ping" }
+    { "binding": "PLAY", "service": "play-user-review-ping" },
+    {"binding":"AGORA_IOS","service":"agora-ios-review-ping"},
+    {"binding":"AGORA_PLAY_RELEASE","service":"agora-play-release-ping"}
   ]
 }
